@@ -12,6 +12,6 @@ describe("LBC brand tokens", () => {
   });
 
   it("points logo asset to local media path", () => {
-    expect(LBC_BRAND.logoPath).toBe("media/brand/logo-lbc.png");
+    expect(LBC_BRAND.logoPath).toBe("web/public/brand/logo-lbc-white.png");
   });
 });

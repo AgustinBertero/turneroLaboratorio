@@ -16,8 +16,9 @@
 
 .sala-brand img {
   height: 56px;
-  background: #000;
+  background: #fff;
   padding: 0.35rem 0.55rem;
+  border: 1px solid #2a352c;
   border-radius: 8px;
 }
 

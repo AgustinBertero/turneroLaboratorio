@@ -115,8 +115,13 @@ export function App() {
   return (
     <div className="ll-shell">
       <div className="ll-top">
-        <h1>{estado?.box.nombre ?? "Llamador"}</h1>
-        <span>LBC</span>
+        <div className="ll-brand">
+          <img
+            src="/brand/logo-lbc-white.png"
+            alt="Laboratorio Bioquímico Central"
+          />
+          <h1>{estado?.box.nombre ?? "Llamador"}</h1>
+        </div>
       </div>
 
       {error ? <div className="ll-error">{error}</div> : null}

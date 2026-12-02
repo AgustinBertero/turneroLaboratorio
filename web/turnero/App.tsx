@@ -89,7 +89,7 @@ export function App() {
   return (
     <div className="shell">
       <header className="brand">
-        <img src="/brand/logo-lbc.png" alt="Laboratorio Bioquímico Central" />
+        <img src="/brand/logo-lbc-white.png" alt="Laboratorio Bioquímico Central" />
         <div className="brand-text">
           <strong>Laboratorio Bioquímico Central</strong>
           <span>Elegí tu trámite</span>

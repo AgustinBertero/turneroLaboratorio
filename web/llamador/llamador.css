@@ -12,19 +12,31 @@
 .ll-top {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
+  align-items: center;
   gap: 0.5rem;
+}
+
+.ll-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.ll-brand img {
+  height: 36px;
+  width: auto;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.2rem 0.35rem;
+  flex: 0 0 auto;
 }
 
 .ll-top h1 {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: 1.15rem;
   letter-spacing: -0.02em;
-}
-
-.ll-top span {
-  color: var(--grey);
-  font-size: 0.9rem;
 }
 
 .ll-actual {

@@ -11,7 +11,7 @@ export const LBC_BRAND = {
     white: "#FFFFFF",
     black: "#000000",
   },
-  logoPath: "media/brand/logo-lbc.png",
+  logoPath: "web/public/brand/logo-lbc-white.png",
 } as const;
 
 export type LbcBrand = typeof LBC_BRAND;

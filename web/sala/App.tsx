@@ -79,7 +79,7 @@ export function App() {
       ) : null}
 
       <header className="sala-brand">
-        <img src="/brand/logo-lbc.png" alt="" />
+        <img src="/brand/logo-lbc-white.png" alt="Laboratorio Bioquímico Central" />
         <strong>Laboratorio Bioquímico Central</strong>
       </header>
 

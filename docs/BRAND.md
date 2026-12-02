@@ -12,10 +12,11 @@ Fuente: logo oficial + https://laboratoriobioquimicocentral.com/
 | black | `#000000` | Fondo del logo; contraste fuerte |
 
 Código: `src/shared/brand.ts` → `LBC_BRAND`.  
-Asset: `media/brand/logo-lbc.png`.
+Assets:
+- `web/public/brand/logo-lbc.png` — original sobre negro
+- `web/public/brand/logo-lbc-white.png` — **usar en UI** (fondo blanco)
 
 ## Uso en UI
 
-- Turnero / sala: fondo claro u oscuro sobrio; **verde LBC** como acento y CTAs.
-- No sustituir verde por índigo/violeta genérico.
-- Logo disponible en claro (sobre negro) — para fondos claros, preferir variante o contenedor oscuro del isotipo hasta tener SVG invertido.
+- Turnero / llamador / sala: siempre `logo-lbc-white.png`.
+- **Verde LBC** como acento y CTAs. No índigo/violeta genérico.

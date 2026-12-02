@@ -42,16 +42,19 @@ La mini PC del laboratorio es la **única fuente de verdad**. Offline no es degr
 
 ## Brand Commitments
 
-- Producto Bertium; UI del laboratorio usa **logo y colores configurables del cliente** (aún sin assets definitivos del lab).
+- Cliente / marca UI: **Laboratorio Bioquímico Central (LBC)** — https://laboratoriobioquimicocentral.com/
+- Colores de logo (binding): verde `#008838`, gris `#989898`, blanco `#FFFFFF`, negro `#000000`.
+- Logo: `media/brand/logo-lbc.png` (hexágonos LBC + DNA + microscopio).
+- Producto Bertium; panel permite override futuro de logo/colores, default = LBC.
 - Voz: tono claro, siempre igual (fragmentos fijos).
-- Microcopy realista en español rioplatense / argentino; sin marketing vacío.
+- Microcopy realista en español argentino; sin marketing vacío.
 
 ## Evidence on Hand
 
-- `docs/SPEC.md` (aprobada), `docs/PLAN.md`, `CLAUDE.md`
+- `docs/SPEC.md` (aprobada), `docs/PLAN.md`, `docs/BRAND.md`, `CLAUDE.md`
 - Presupuesto: `~/Descargas/Presupuesto_Turnero_Laboratorio_Javier_Ibanez_Bertium.pdf`
-- Vault: `03-Clientes-Proyectos/Turnero-producto.md`
-- **Ausente (no inventar):** logo final del lab, paleta fijada por el cliente, grabaciones de voz reales, fotos del local.
+- Vault: `03-Clientes-Proyectos/Turnero-producto.md`, `Laboratorio-Bioquimico-Central.md`
+- Logo LBC en repo. **Ausente aún:** grabaciones de voz, fotos del local, SVG logo claro.
 
 ## Product Principles
 

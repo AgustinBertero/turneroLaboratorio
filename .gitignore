@@ -1,0 +1,34 @@
+# deps
+node_modules/
+
+# build
+dist/
+web/dist/
+*.tsbuildinfo
+
+# env / local
+.env
+.env.local
+.env.worktree
+data/
+*.sqlite
+*.sqlite-*
+
+# logs / os
+logs/
+*.log
+.DS_Store
+Thumbs.db
+
+# test / coverage
+coverage/
+playwright-report/
+test-results/
+
+# editors
+.idea/
+.vscode/
+*.swp
+
+# gates / local tooling
+.gate/

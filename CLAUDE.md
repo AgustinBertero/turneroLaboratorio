@@ -16,16 +16,30 @@ Spec: `docs/SPEC.md` (aprobada). Deploy: `docs/DEPLOY.md` (etapa E8).
 - Admin: PIN 6 dígitos
 - Nube: paquete opcional en este monorepo (nunca origina turnos)
 
+## Branding
+
+Laboratorio Bioquímico Central: verde `#008838`, gris `#989898`, blanco, negro. Ver `docs/BRAND.md` y `src/shared/brand.ts`.
+
 ## Cómo correr
 
 ```bash
 npm install
-npm run dev          # API + estáticos en desarrollo
-npm run build        # server + 4 fronts
+npm test
+npm run dev          # placeholder E0; API real desde E3
+npm run build        # server + 4 fronts (cuando existan)
 npm start            # proceso único (prod local)
 ```
 
-Puerto default: `8787`. Variables: ver `.env.example` cuando exista.
+Puerto default: `8787` (worktree: ver `.env.worktree`). Variables: `.env.example`.
+
+## Git
+
+Sin `origin` todavía. Cuando exista repo en GitHub:
+
+```bash
+git remote add origin git@github.com:<user>/turnos.git
+git push -u origin main
+```
 
 ## Cómo testear
 

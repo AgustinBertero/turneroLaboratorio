@@ -1,5 +1,6 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { WebSocketServer } from "ws";
 import { buildApp } from "./app.js";
 import { APP_DEFAULTS } from "../shared/defaults.js";
 import { LBC_BRAND } from "../shared/brand.js";
@@ -44,8 +45,26 @@ const app = await buildApp({
 });
 
 await app.listen({ port, host: "0.0.0.0" });
+
+const wss = new WebSocketServer({ server: app.server, path: "/ws" });
+wss.on("connection", (socket) => {
+  app.salaHub.add(socket);
+  app.salaHub.sendSnapshot(socket, app.turnosService.getSalaEstado());
+  socket.on("message", (raw) => {
+    try {
+      const msg = JSON.parse(String(raw)) as { type?: string };
+      if (msg.type === "sala.sync") {
+        app.salaHub.sendSnapshot(socket, app.turnosService.getSalaEstado());
+      }
+    } catch {
+      // ignore
+    }
+  });
+});
+
 console.log(
   `${LBC_BRAND.shortName} turnos listening :${port} db=${dbPath} printer=${process.env.PRINTER_MODE ?? "mock"}`,
 );
 console.log(`turnero  http://127.0.0.1:${port}/turnero/`);
 console.log(`llamador http://127.0.0.1:${port}/llamador/demo-box-1/`);
+console.log(`sala     http://127.0.0.1:${port}/sala/`);

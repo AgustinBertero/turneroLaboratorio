@@ -523,6 +523,48 @@ export class TurnosService {
     return this.derivar(actual.id, filaDestinoId);
   }
 
+  getSalaEstado(): {
+    actual: { numeroPublico: string; boxNombre: string } | null;
+    recientes: Array<{ numeroPublico: string; boxNombre: string }>;
+  } {
+    const fecha = fechaDiaEn(this.clock.now());
+    const actualRow = this.db
+      .prepare(
+        `SELECT t.numero_publico AS numeroPublico, b.nombre AS boxNombre
+         FROM turnos t
+         JOIN boxes b ON b.id = t.box_id
+         WHERE t.estado = 'llamado' AND t.fecha_dia = ?
+         ORDER BY t.llamado_en DESC
+         LIMIT 1`,
+      )
+      .get(fecha) as
+      | { numeroPublico: string; boxNombre: string }
+      | undefined;
+
+    const recientes = this.db
+      .prepare(
+        `SELECT t.numero_publico AS numeroPublico, b.nombre AS boxNombre
+         FROM turnos t
+         JOIN boxes b ON b.id = t.box_id
+         WHERE t.llamado_en IS NOT NULL
+           AND t.fecha_dia = ?
+           AND t.estado != 'llamado'
+         ORDER BY t.llamado_en DESC
+         LIMIT 3`,
+      )
+      .all(fecha) as Array<{ numeroPublico: string; boxNombre: string }>;
+
+    return {
+      actual: actualRow
+        ? {
+            numeroPublico: actualRow.numeroPublico,
+            boxNombre: actualRow.boxNombre,
+          }
+        : null,
+      recientes,
+    };
+  }
+
   resumenDia(boxId: string): {
     atendidos: number;
     ausentes: number;

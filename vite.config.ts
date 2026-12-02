@@ -6,6 +6,11 @@ export default defineConfig({
   plugins: [react()],
   root: path.resolve("web"),
   publicDir: path.resolve("web/public"),
+  resolve: {
+    alias: {
+      "@shared": path.resolve("src/shared"),
+    },
+  },
   build: {
     outDir: path.resolve("web/dist"),
     emptyOutDir: true,
@@ -13,6 +18,7 @@ export default defineConfig({
       input: {
         turnero: path.resolve("web/turnero/index.html"),
         llamador: path.resolve("web/llamador/index.html"),
+        sala: path.resolve("web/sala/index.html"),
       },
     },
   },

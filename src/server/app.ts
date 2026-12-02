@@ -11,6 +11,7 @@ import type { TicketColumns } from "./print/ticket.js";
 import { LBC_BRAND } from "../shared/brand.js";
 import { APP_DEFAULTS } from "../shared/defaults.js";
 import { assertBoxToken, extractBoxToken } from "./box-auth.js";
+import { SalaHub } from "./ws/hub.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -23,6 +24,8 @@ export type BuildAppOptions = {
   staticRoot?: string;
   leyenda?: string;
 };
+
+export type AppInstance = Awaited<ReturnType<typeof buildApp>>;
 
 export async function buildApp(opts: BuildAppOptions) {
   const db = openDatabase(opts.dbPath);
@@ -39,11 +42,20 @@ export async function buildApp(opts: BuildAppOptions) {
     opts.leyenda ??
     "Aguarde a ser llamado en la pantalla. Gracias por su visita.";
 
+  const hub = new SalaHub();
   const app = Fastify({ logger: false });
+  app.decorate("salaHub", hub);
+  app.decorate("turnosService", service);
 
   app.addHook("onClose", async () => {
     service.close();
   });
+
+  const notifySala = () => {
+    const snap = service.getSalaEstado();
+    if (snap.actual) hub.broadcastLlamado(snap.actual);
+    hub.broadcastSnapshot(snap);
+  };
 
   app.get("/api/health", async () => ({ ok: true }));
 
@@ -123,6 +135,7 @@ export async function buildApp(opts: BuildAppOptions) {
         });
       }
       const turno = service.llamarSiguiente(req.params.boxId);
+      if (turno) notifySala();
       return { turno };
     },
   );
@@ -140,9 +153,13 @@ export async function buildApp(opts: BuildAppOptions) {
           error: { code: auth.code, message: auth.message },
         });
       }
-      return { turno: service.volverALlamar(req.params.boxId) };
+      const turno = service.volverALlamar(req.params.boxId);
+      if (turno) notifySala();
+      return { turno };
     },
   );
+
+  app.get("/api/sala/estado", async () => service.getSalaEstado());
 
   app.post<{ Params: { boxId: string } }>(
     "/api/boxes/:boxId/atendido",
@@ -257,6 +274,7 @@ export async function buildApp(opts: BuildAppOptions) {
     app.get("/llamador", async (_req, reply) =>
       reply.redirect("/llamador/demo-box-1/"),
     );
+    app.get("/sala", async (_req, reply) => reply.redirect("/sala/"));
     app.setNotFoundHandler((req, reply) => {
       if (req.url.startsWith("/api/")) {
         return reply.code(404).send({
@@ -266,11 +284,21 @@ export async function buildApp(opts: BuildAppOptions) {
       if (req.url.startsWith("/llamador")) {
         return reply.sendFile("llamador/index.html");
       }
+      if (req.url.startsWith("/sala")) {
+        return reply.sendFile("sala/index.html");
+      }
       return reply.sendFile("turnero/index.html");
     });
   }
 
   return app;
+}
+
+declare module "fastify" {
+  interface FastifyInstance {
+    salaHub: SalaHub;
+    turnosService: TurnosService;
+  }
 }
 
 export { APP_DEFAULTS };

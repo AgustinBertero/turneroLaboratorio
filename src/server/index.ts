@@ -1,12 +1,49 @@
-/**
- * Proceso único del laboratorio (Fastify + estáticos + WS).
- * E0: placeholder — API real en E3.
- */
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { buildApp } from "./app.js";
 import { APP_DEFAULTS } from "../shared/defaults.js";
 import { LBC_BRAND } from "../shared/brand.js";
+import type { EscPosPrinter } from "./print/printer.js";
+import { EscPosUsb } from "./print/escpos-usb.js";
+import { EscPosNetwork } from "./print/escpos-network.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+class MockPrinter implements EscPosPrinter {
+  async print(bytes: Uint8Array): Promise<void> {
+    console.log(`[print:mock] ${bytes.byteLength} bytes`);
+  }
+}
+
+function createPrinter(): EscPosPrinter {
+  const mode = process.env.PRINTER_MODE ?? "mock";
+  if (mode === "usb") {
+    return new EscPosUsb({
+      devicePath: process.env.PRINTER_DEVICE ?? "/dev/usb/lp0",
+    });
+  }
+  if (mode === "network") {
+    return new EscPosNetwork({
+      host: process.env.PRINTER_HOST ?? "127.0.0.1",
+      port: Number(process.env.PRINTER_PORT ?? 9100),
+    });
+  }
+  return new MockPrinter();
+}
 
 const port = Number(process.env.PORT ?? APP_DEFAULTS.port);
+const dbPath = process.env.DATABASE_PATH ?? path.resolve("data/turnos.sqlite");
+const staticRoot = path.resolve(__dirname, "../../web/dist");
 
+const app = await buildApp({
+  dbPath,
+  printer: createPrinter(),
+  columns: (Number(process.env.PRINTER_COLUMNS ?? 32) === 48 ? 48 : 32),
+  seedDefaults: true,
+  staticRoot,
+});
+
+await app.listen({ port, host: "0.0.0.0" });
 console.log(
-  `${LBC_BRAND.shortName} turnos — scaffold E0 (sin HTTP aún). Puerto previsto: ${port}. TZ=${APP_DEFAULTS.timezone}`,
+  `${LBC_BRAND.shortName} turnos listening :${port} db=${dbPath} printer=${process.env.PRINTER_MODE ?? "mock"}`,
 );

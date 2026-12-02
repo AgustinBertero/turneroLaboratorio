@@ -92,6 +92,67 @@ export class TurnosService {
     return row.nombre;
   }
 
+  listFilasActivas(): Array<{
+    id: string;
+    letra: string;
+    nombre: string;
+    preferencial: boolean;
+    orden: number;
+    esperando: number;
+  }> {
+    const fecha = fechaDiaEn(this.clock.now());
+    const rows = this.db
+      .prepare(
+        `SELECT f.id, f.letra, f.nombre, f.preferencial, f.orden,
+           (SELECT COUNT(*) FROM turnos t
+            WHERE t.fila_id = f.id AND t.estado = 'esperando' AND t.fecha_dia = ?) AS esperando
+         FROM filas f
+         WHERE f.activa = 1
+         ORDER BY f.orden ASC, f.letra ASC`,
+      )
+      .all(fecha) as Array<{
+      id: string;
+      letra: string;
+      nombre: string;
+      preferencial: number;
+      orden: number;
+      esperando: number;
+    }>;
+    return rows.map((r) => ({
+      id: r.id,
+      letra: r.letra,
+      nombre: r.nombre,
+      preferencial: Boolean(r.preferencial),
+      orden: r.orden,
+      esperando: r.esperando,
+    }));
+  }
+
+  countEsperando(filaId: string): number {
+    const fecha = fechaDiaEn(this.clock.now());
+    const row = this.db
+      .prepare(
+        `SELECT COUNT(*) AS n FROM turnos
+         WHERE fila_id = ? AND estado = 'esperando' AND fecha_dia = ?`,
+      )
+      .get(filaId, fecha) as { n: number };
+    return row.n;
+  }
+
+  seedFilasLaboratorio(): void {
+    const existing = this.db.prepare(`SELECT COUNT(*) AS n FROM filas`).get() as {
+      n: number;
+    };
+    if (existing.n > 0) return;
+    const seed = [
+      { letra: "E", nombre: "Extracción", preferencial: false, orden: 1 },
+      { letra: "R", nombre: "Entrega de resultados", preferencial: false, orden: 2 },
+      { letra: "P", nombre: "Atención preferencial", preferencial: true, orden: 0 },
+      { letra: "C", nombre: "Consultas y presupuestos", preferencial: false, orden: 3 },
+    ];
+    for (const f of seed) this.createFila(f);
+  }
+
   setImpreso(turnoId: string, impreso: boolean): Turno {
     const row = this.db
       .prepare(

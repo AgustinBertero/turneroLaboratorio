@@ -1,0 +1,48 @@
+:root {
+  --brand: #008838;
+  --brand-ink: #ffffff;
+  --grey: #989898;
+  --bg: #f4f6f4;
+  --surface: #ffffff;
+  --ink: #121512;
+  --danger: #b42318;
+  --border: #d0d5d0;
+  --font: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+  --radius: 12px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  min-height: 100%;
+  height: 100%;
+}
+
+body {
+  font-family: var(--font);
+  background: var(--bg);
+  color: var(--ink);
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+
+button {
+  font-family: inherit;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--brand) 35%, white);
+  color: var(--ink);
+}
+
+:focus-visible {
+  outline: 3px solid var(--brand);
+  outline-offset: 3px;
+}

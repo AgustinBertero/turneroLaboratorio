@@ -28,10 +28,13 @@ Brand: `docs/BRAND.md`. Deploy: `docs/DEPLOY.md` (etapa 8).
 ```bash
 npm install
 npm test
-npm run dev    # cuando exista API (post etapa 1–3)
+npm run build
+PRINTER_MODE=mock npm start   # UI: http://localhost:8787/turnero/
+npm run dev                   # API watch
+npm run dev:web               # Vite + proxy /api
 ```
 
-Puerto default `8787`. Ver `.env.example`. Worktrees: `source .env.worktree`.
+Puerto default `8787`. `PRINTER_MODE=mock|usb|network`. Ver `.env.example`.
 
 ## Cómo testear
 

@@ -32,3 +32,4 @@ test-results/
 
 # gates / local tooling
 .gate/
+.impeccable/

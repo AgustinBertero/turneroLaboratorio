@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import {
   createSalaSocket,
+  type SalaConnStatus,
   type SalaSnapshot,
 } from "@shared/ws-reconnect";
+import { applyThemeFromApi } from "../shared/applyTheme";
 import { playTurnoAnnouncement } from "./playVoice";
 
 function wsUrl(): string {
@@ -16,9 +18,14 @@ export function App() {
     recientes: [],
   });
   const [unlocked, setUnlocked] = useState(false);
-  const [conn, setConn] = useState<"connecting" | "live" | "retry">("connecting");
+  const [conn, setConn] = useState<SalaConnStatus>("connecting");
+  const [loadError, setLoadError] = useState<string | null>(null);
   const audioCtx = useRef<AudioContext | null>(null);
   const lastAnnounced = useRef<string | null>(null);
+
+  useEffect(() => {
+    void applyThemeFromApi();
+  }, []);
 
   useEffect(() => {
     if ("serviceWorker" in navigator) {
@@ -28,16 +35,25 @@ export function App() {
 
   useEffect(() => {
     void fetch("/api/sala/estado")
-      .then((r) => r.json())
-      .then((data: SalaSnapshot) => setSnap(data))
-      .catch(() => {});
+      .then(async (r) => {
+        if (!r.ok) throw new Error("No se pudo cargar el estado de sala");
+        return r.json() as Promise<SalaSnapshot>;
+      })
+      .then((data) => {
+        setSnap(data);
+        setLoadError(null);
+      })
+      .catch(() => {
+        setLoadError("Sin datos de sala. Reintentando…");
+      });
 
     const client = createSalaSocket({
       url: wsUrl(),
       onSnapshot: (s) => {
-        setConn("live");
         setSnap(s);
+        setLoadError(null);
       },
+      onStatus: setConn,
       reconnectMs: 1200,
     });
 
@@ -107,8 +123,14 @@ export function App() {
           ))}
       </section>
 
-      <div className="sala-status">
-        {conn === "live" ? "En vivo" : conn === "retry" ? "Reconectando…" : "Conectando…"}
+      <div className="sala-status" role="status">
+        {loadError
+          ? loadError
+          : conn === "live"
+            ? "En vivo"
+            : conn === "retry"
+              ? "Reconectando…"
+              : "Conectando…"}
       </div>
     </div>
   );

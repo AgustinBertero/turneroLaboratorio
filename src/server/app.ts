@@ -99,6 +99,15 @@ export async function buildApp(opts: BuildAppOptions) {
 
   app.get("/api/health", async () => ({ ok: true }));
 
+  /** Tema público (sin PIN) para pintar tokens en turnero/sala/llamador. */
+  app.get("/api/theme", async () => {
+    const cfg = config.get();
+    return {
+      brandGreen: cfg.brandGreen,
+      brandGrey: cfg.brandGrey,
+    };
+  });
+
   app.get("/api/filas", async () => ({
     filas: service.listFilasActivas(),
   }));

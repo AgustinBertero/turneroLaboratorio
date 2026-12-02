@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { applyThemeFromApi } from "../shared/applyTheme";
 
 type Fila = {
   id: string;
@@ -36,8 +37,10 @@ export function App() {
   const [estado, setEstado] = useState<Estado | null>(null);
   const [resumen, setResumen] = useState<Resumen | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [destino, setDestino] = useState("");
+  const [bootFailed, setBootFailed] = useState(false);
 
   const authHeaders = useMemo(
     () => ({
@@ -45,6 +48,10 @@ export function App() {
     }),
     [token],
   );
+
+  useEffect(() => {
+    void applyThemeFromApi();
+  }, []);
 
   const refresh = useCallback(async (id: string) => {
     const [eRes, rRes] = await Promise.all([
@@ -61,6 +68,7 @@ export function App() {
   useEffect(() => {
     if (!token) {
       setError("Falta el token del box en la URL (/llamador/<token>)");
+      setBootFailed(true);
       return;
     }
     void (async () => {
@@ -71,7 +79,9 @@ export function App() {
         setBoxId(data.box.id);
         await refresh(data.box.id);
         setError(null);
+        setBootFailed(false);
       } catch (err) {
+        setBootFailed(true);
         setError(err instanceof Error ? err.message : "Error");
       }
     })();
@@ -81,6 +91,7 @@ export function App() {
     if (!boxId || busy) return;
     setBusy(true);
     setError(null);
+    setInfo(null);
     try {
       const headers: Record<string, string> = { ...authHeaders };
       const payload = body === undefined ? undefined : JSON.stringify(body);
@@ -101,6 +112,20 @@ export function App() {
           data?.error?.message ?? data?.message ?? "Acción fallida",
         );
       }
+      const data = (await res.json().catch(() => null)) as {
+        turno?: Turno | null;
+      } | null;
+      if (
+        (path === "llamar-siguiente" || path === "volver-a-llamar") &&
+        data &&
+        data.turno == null
+      ) {
+        setInfo(
+          path === "llamar-siguiente"
+            ? "No hay turnos en espera"
+            : "No hay turno llamado para repetir",
+        );
+      }
       await refresh(boxId);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error");
@@ -117,7 +142,29 @@ export function App() {
     );
   }
 
-  const actual = estado?.turnoActual;
+  if (bootFailed || !boxId || !estado) {
+    return (
+      <div className="ll-shell">
+        <div className="ll-top">
+          <div className="ll-brand">
+            <img
+              src="/brand/logo-lbc-white.png"
+              alt="Laboratorio Bioquímico Central"
+            />
+            <h1>Llamador</h1>
+          </div>
+        </div>
+        <div className="ll-error" role="alert">
+          {error ?? "No se pudo abrir el box"}
+        </div>
+        <p style={{ color: "var(--grey)" }}>
+          Revisá el enlace del box o pedí uno nuevo en administración.
+        </p>
+      </div>
+    );
+  }
+
+  const actual = estado.turnoActual;
 
   return (
     <div className="ll-shell">
@@ -127,11 +174,12 @@ export function App() {
             src="/brand/logo-lbc-white.png"
             alt="Laboratorio Bioquímico Central"
           />
-          <h1>{estado?.box.nombre ?? "Llamador"}</h1>
+          <h1>{estado.box.nombre}</h1>
         </div>
       </div>
 
-      {error ? <div className="ll-error">{error}</div> : null}
+      {error ? <div className="ll-error" role="alert">{error}</div> : null}
+      {info ? <div className="ll-info" role="status">{info}</div> : null}
 
       <section className={`ll-actual${actual ? "" : " empty"}`}>
         <div className="label">Turno actual</div>
@@ -176,7 +224,7 @@ export function App() {
         </button>
       </div>
 
-      {actual && estado ? (
+      {actual ? (
         <div className="ll-derive">
           <select
             value={destino}
@@ -208,7 +256,7 @@ export function App() {
       ) : null}
 
       <section className="ll-filas" aria-label="Filas">
-        {(estado?.filas ?? []).map((f) => (
+        {estado.filas.map((f) => (
           <div key={f.id} className="ll-fila">
             <div>
               <strong>

@@ -44,7 +44,7 @@
 .sala-numero {
   font-size: clamp(4rem, 14vw, 9rem);
   font-weight: 700;
-  color: #3dcc6e;
+  color: color-mix(in srgb, var(--brand) 72%, white);
   letter-spacing: -0.04em;
   line-height: 1;
 }
@@ -70,7 +70,7 @@
 .sala-reciente .n {
   font-size: 1.6rem;
   font-weight: 700;
-  color: #3dcc6e;
+  color: color-mix(in srgb, var(--brand) 72%, white);
 }
 
 .sala-reciente .b {

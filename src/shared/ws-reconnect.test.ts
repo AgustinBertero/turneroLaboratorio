@@ -37,13 +37,17 @@ describe("createSalaSocket", () => {
     vi.useFakeTimers();
     FakeSocket.instances = [];
     const states: unknown[] = [];
+    const statuses: string[] = [];
 
     const client = createSalaSocket({
       url: "ws://test/ws",
       WebSocketImpl: FakeSocket as unknown as typeof WebSocket,
       onSnapshot: (s) => states.push(s),
+      onStatus: (s) => statuses.push(s),
       reconnectMs: 10,
     });
+
+    expect(statuses[0]).toBe("connecting");
 
     const first = FakeSocket.instances[0]!;
     first.open();
@@ -55,8 +59,10 @@ describe("createSalaSocket", () => {
     expect(states.at(-1)).toMatchObject({
       actual: { numeroPublico: "E-001" },
     });
+    expect(statuses).toContain("live");
 
     first.close();
+    expect(statuses.at(-1)).toBe("retry");
     vi.advanceTimersByTime(10);
 
     const second = FakeSocket.instances[1]!;

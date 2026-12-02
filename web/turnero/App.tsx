@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { applyThemeFromApi } from "../shared/applyTheme";
 
 type Fila = {
   id: string;
@@ -22,6 +23,10 @@ export function App() {
     numero: string;
     warn: string | null;
   } | null>(null);
+
+  useEffect(() => {
+    void applyThemeFromApi();
+  }, []);
 
   const loadFilas = useCallback(async () => {
     try {
@@ -62,11 +67,12 @@ export function App() {
       });
       if (!res.ok) throw new Error("No se pudo emitir el turno");
       const data = (await res.json()) as EmitResponse;
+      const printHint = data.printError
+        ? `No se pudo imprimir (${data.printError}). Anotá el número.`
+        : "No se pudo imprimir. Anotá el número.";
       setTicket({
         numero: data.turno.numeroPublico,
-        warn: data.turno.impreso
-          ? null
-          : "No se pudo imprimir. Anotá el número.",
+        warn: data.turno.impreso ? null : printHint,
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error al emitir");
@@ -100,6 +106,21 @@ export function App() {
 
       {loading ? (
         <p className="fila-meta">Cargando trámites…</p>
+      ) : filas.length === 0 ? (
+        <div className="empty-filas" role="status">
+          <p>No hay trámites activos.</p>
+          <p className="fila-meta">Avisá en recepción / administración.</p>
+          <button
+            type="button"
+            className="fila-btn"
+            onClick={() => {
+              setLoading(true);
+              void loadFilas();
+            }}
+          >
+            <span className="fila-nombre">Reintentar</span>
+          </button>
+        </div>
       ) : (
         <div className="grid">
           {filas.map((f) => (

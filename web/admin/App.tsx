@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { applyThemeFromApi } from "../shared/applyTheme";
 
 type Config = {
   leyenda: string;
@@ -83,6 +84,10 @@ export function App() {
   }, [headers, pin]);
 
   useEffect(() => {
+    void applyThemeFromApi();
+  }, []);
+
+  useEffect(() => {
     void load();
   }, [load]);
 
@@ -106,6 +111,7 @@ export function App() {
       return;
     }
     setConfig((await res.json()) as Config);
+    await applyThemeFromApi();
     setOk("Configuración guardada");
   }
 
@@ -170,7 +176,10 @@ export function App() {
     return (
       <form className="ad-shell ad-login ad-card" onSubmit={(e) => void login(e)}>
         <div className="ad-brand">
-          <img src="/brand/logo-lbc-white.png" alt="" />
+          <img
+            src="/brand/logo-lbc-white.png"
+            alt="Laboratorio Bioquímico Central"
+          />
           <h1>Admin turnos</h1>
         </div>
         <p>PIN de 6 dígitos (local demo: 123456)</p>
@@ -178,8 +187,10 @@ export function App() {
         <label>
           PIN
           <input
+            type="password"
             inputMode="numeric"
             maxLength={6}
+            autoComplete="one-time-code"
             value={pinInput}
             onChange={(e) => setPinInput(e.target.value)}
             autoFocus

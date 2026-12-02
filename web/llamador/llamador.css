@@ -171,6 +171,15 @@
   font-size: 0.95rem;
 }
 
+.ll-info {
+  border: 1px solid var(--border);
+  color: var(--ink);
+  background: var(--surface);
+  border-radius: var(--radius);
+  padding: 0.65rem 0.75rem;
+  font-size: 0.95rem;
+}
+
 .ll-derive {
   display: flex;
   flex-direction: column;

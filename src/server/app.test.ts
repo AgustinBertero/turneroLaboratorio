@@ -37,6 +37,14 @@ describe("HTTP API turnero", () => {
     }
   });
 
+  it("GET /api/theme expone colores de marca sin PIN", async () => {
+    const res = await app.inject({ method: "GET", url: "/api/theme" });
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as { brandGreen: string; brandGrey: string };
+    expect(body.brandGreen).toMatch(/^#/);
+    expect(body.brandGrey).toMatch(/^#/);
+  });
+
   it("GET /api/filas lista filas activas con letra y nombre", async () => {
     const res = await app.inject({ method: "GET", url: "/api/filas" });
     expect(res.statusCode).toBe(200);

@@ -3,9 +3,12 @@ export type SalaSnapshot = {
   recientes: Array<{ numeroPublico: string; boxNombre: string }>;
 };
 
+export type SalaConnStatus = "connecting" | "live" | "retry";
+
 export type SalaSocketOptions = {
   url: string;
   onSnapshot: (snap: SalaSnapshot) => void;
+  onStatus?: (status: SalaConnStatus) => void;
   reconnectMs?: number;
   WebSocketImpl?: typeof WebSocket;
 };
@@ -25,8 +28,13 @@ export function createSalaSocket(opts: SalaSocketOptions) {
   let closed = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
 
+  const setStatus = (status: SalaConnStatus) => {
+    opts.onStatus?.(status);
+  };
+
   function connect() {
     if (closed) return;
+    setStatus(socket ? "retry" : "connecting");
     const ws = new WS(opts.url) as unknown as WsLike;
     socket = ws;
 
@@ -42,6 +50,7 @@ export function createSalaSocket(opts: SalaSocketOptions) {
           recientes?: SalaSnapshot["recientes"];
         };
         if (msg.type === "sala.snapshot") {
+          setStatus("live");
           opts.onSnapshot({
             actual: msg.actual ?? null,
             recientes: msg.recientes ?? [],
@@ -58,6 +67,7 @@ export function createSalaSocket(opts: SalaSocketOptions) {
 
     ws.onclose = () => {
       if (closed) return;
+      setStatus("retry");
       timer = setTimeout(connect, reconnectMs);
     };
   }

@@ -29,12 +29,14 @@ Brand: `docs/BRAND.md`. Deploy: `docs/DEPLOY.md` (etapa 8).
 npm install
 npm test
 npm run build
-PRINTER_MODE=mock npm start   # UI: http://localhost:8787/turnero/
+PRINTER_MODE=mock npm start
+# turnero  http://localhost:8787/turnero/
+# llamador http://localhost:8787/llamador/demo-box-1/
 npm run dev                   # API watch
 npm run dev:web               # Vite + proxy /api
 ```
 
-Puerto default `8787`. `PRINTER_MODE=mock|usb|network`. Ver `.env.example`.
+Puerto default `8787`. `PRINTER_MODE=mock|usb|network`. Token demo: `demo-box-1`. Ver `.env.example`.
 
 ## Cómo testear
 

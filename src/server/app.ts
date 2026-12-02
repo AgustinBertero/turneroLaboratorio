@@ -10,6 +10,7 @@ import type { EscPosPrinter } from "./print/printer.js";
 import type { TicketColumns } from "./print/ticket.js";
 import { LBC_BRAND } from "../shared/brand.js";
 import { APP_DEFAULTS } from "../shared/defaults.js";
+import { assertBoxToken, extractBoxToken } from "./box-auth.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -28,7 +29,10 @@ export async function buildApp(opts: BuildAppOptions) {
   migrate(db);
   const clock = opts.clock ?? { now: () => new Date() };
   const service = new TurnosService(db, clock);
-  if (opts.seedDefaults) service.seedFilasLaboratorio();
+  if (opts.seedDefaults) {
+    service.seedFilasLaboratorio();
+    service.seedBoxDemo();
+  }
 
   const columns = opts.columns ?? 32;
   const leyenda =
@@ -69,6 +73,177 @@ export async function buildApp(opts: BuildAppOptions) {
     return reply.code(201).send(result);
   });
 
+  app.get<{ Params: { token: string } }>(
+    "/api/boxes/by-token/:token",
+    async (req, reply) => {
+      const box = service.getBoxByToken(req.params.token);
+      if (!box) {
+        return reply.code(404).send({
+          error: { code: "box_inexistente", message: "Box no encontrado" },
+        });
+      }
+      return { box: { id: box.id, nombre: box.nombre } };
+    },
+  );
+
+  app.get<{ Params: { boxId: string } }>(
+    "/api/boxes/:boxId/estado",
+    async (req, reply) => {
+      const auth = assertBoxToken(
+        service,
+        req.params.boxId,
+        extractBoxToken(req),
+      );
+      if (!auth.ok) {
+        return reply.code(auth.status).send({
+          error: { code: auth.code, message: auth.message },
+        });
+      }
+      try {
+        return service.estadoBox(req.params.boxId);
+      } catch {
+        return reply.code(404).send({
+          error: { code: "box_inexistente", message: "Box no encontrado" },
+        });
+      }
+    },
+  );
+
+  app.post<{ Params: { boxId: string } }>(
+    "/api/boxes/:boxId/llamar-siguiente",
+    async (req, reply) => {
+      const auth = assertBoxToken(
+        service,
+        req.params.boxId,
+        extractBoxToken(req),
+      );
+      if (!auth.ok) {
+        return reply.code(auth.status).send({
+          error: { code: auth.code, message: auth.message },
+        });
+      }
+      const turno = service.llamarSiguiente(req.params.boxId);
+      return { turno };
+    },
+  );
+
+  app.post<{ Params: { boxId: string } }>(
+    "/api/boxes/:boxId/volver-a-llamar",
+    async (req, reply) => {
+      const auth = assertBoxToken(
+        service,
+        req.params.boxId,
+        extractBoxToken(req),
+      );
+      if (!auth.ok) {
+        return reply.code(auth.status).send({
+          error: { code: auth.code, message: auth.message },
+        });
+      }
+      return { turno: service.volverALlamar(req.params.boxId) };
+    },
+  );
+
+  app.post<{ Params: { boxId: string } }>(
+    "/api/boxes/:boxId/atendido",
+    async (req, reply) => {
+      const auth = assertBoxToken(
+        service,
+        req.params.boxId,
+        extractBoxToken(req),
+      );
+      if (!auth.ok) {
+        return reply.code(auth.status).send({
+          error: { code: auth.code, message: auth.message },
+        });
+      }
+      try {
+        return { turno: service.marcarAtendido(req.params.boxId) };
+      } catch {
+        return reply.code(409).send({
+          error: { code: "sin_turno_llamado", message: "No hay turno llamado" },
+        });
+      }
+    },
+  );
+
+  app.post<{ Params: { boxId: string } }>(
+    "/api/boxes/:boxId/ausente",
+    async (req, reply) => {
+      const auth = assertBoxToken(
+        service,
+        req.params.boxId,
+        extractBoxToken(req),
+      );
+      if (!auth.ok) {
+        return reply.code(auth.status).send({
+          error: { code: auth.code, message: auth.message },
+        });
+      }
+      try {
+        return { turno: service.marcarAusente(req.params.boxId) };
+      } catch {
+        return reply.code(409).send({
+          error: { code: "sin_turno_llamado", message: "No hay turno llamado" },
+        });
+      }
+    },
+  );
+
+  app.post<{ Params: { boxId: string }; Body: { filaIdDestino?: string } }>(
+    "/api/boxes/:boxId/derivar",
+    async (req, reply) => {
+      const auth = assertBoxToken(
+        service,
+        req.params.boxId,
+        extractBoxToken(req),
+      );
+      if (!auth.ok) {
+        return reply.code(auth.status).send({
+          error: { code: auth.code, message: auth.message },
+        });
+      }
+      const filaIdDestino = req.body?.filaIdDestino;
+      if (!filaIdDestino) {
+        return reply.code(400).send({
+          error: { code: "fila_requerida", message: "Falta filaIdDestino" },
+        });
+      }
+      try {
+        return {
+          turno: service.derivarTurnoActual(req.params.boxId, filaIdDestino),
+        };
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "";
+        if (msg === "sin_turno_llamado") {
+          return reply.code(409).send({
+            error: { code: "sin_turno_llamado", message: "No hay turno llamado" },
+          });
+        }
+        return reply.code(400).send({
+          error: { code: "derivar_fallo", message: msg || "No se pudo derivar" },
+        });
+      }
+    },
+  );
+
+  app.get<{ Params: { boxId: string } }>(
+    "/api/boxes/:boxId/resumen-dia",
+    async (req, reply) => {
+      const auth = assertBoxToken(
+        service,
+        req.params.boxId,
+        extractBoxToken(req),
+      );
+      if (!auth.ok) {
+        return reply.code(auth.status).send({
+          error: { code: auth.code, message: auth.message },
+        });
+      }
+      return service.resumenDia(req.params.boxId);
+    },
+  );
+
   const staticRoot =
     opts.staticRoot ?? path.resolve(__dirname, "../../web/dist");
   const { default: fs } = await import("node:fs");
@@ -79,11 +254,17 @@ export async function buildApp(opts: BuildAppOptions) {
     });
     app.get("/", async (_req, reply) => reply.redirect("/turnero/"));
     app.get("/turnero", async (_req, reply) => reply.redirect("/turnero/"));
+    app.get("/llamador", async (_req, reply) =>
+      reply.redirect("/llamador/demo-box-1/"),
+    );
     app.setNotFoundHandler((req, reply) => {
       if (req.url.startsWith("/api/")) {
         return reply.code(404).send({
           error: { code: "not_found", message: "No encontrado" },
         });
+      }
+      if (req.url.startsWith("/llamador")) {
+        return reply.sendFile("llamador/index.html");
       }
       return reply.sendFile("turnero/index.html");
     });

@@ -12,6 +12,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         turnero: path.resolve("web/turnero/index.html"),
+        llamador: path.resolve("web/llamador/index.html"),
       },
     },
   },

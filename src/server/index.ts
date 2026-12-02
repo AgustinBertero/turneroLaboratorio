@@ -47,3 +47,5 @@ await app.listen({ port, host: "0.0.0.0" });
 console.log(
   `${LBC_BRAND.shortName} turnos listening :${port} db=${dbPath} printer=${process.env.PRINTER_MODE ?? "mock"}`,
 );
+console.log(`turnero  http://127.0.0.1:${port}/turnero/`);
+console.log(`llamador http://127.0.0.1:${port}/llamador/demo-box-1/`);

@@ -1,0 +1,229 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+
+type Fila = {
+  id: string;
+  letra: string;
+  nombre: string;
+  esperando: number;
+};
+
+type Turno = {
+  id: string;
+  numeroPublico: string;
+  filaId: string;
+  estado: string;
+};
+
+type Estado = {
+  box: { id: string; nombre: string };
+  turnoActual: Turno | null;
+  filas: Fila[];
+};
+
+type Resumen = { atendidos: number; ausentes: number; derivados: number };
+
+function tokenFromPath(): string | null {
+  const parts = window.location.pathname.split("/").filter(Boolean);
+  // /llamador/<token>/...
+  if (parts[0] === "llamador" && parts[1]) return parts[1];
+  const q = new URLSearchParams(window.location.search).get("token");
+  return q;
+}
+
+export function App() {
+  const token = useMemo(() => tokenFromPath(), []);
+  const [boxId, setBoxId] = useState<string | null>(null);
+  const [estado, setEstado] = useState<Estado | null>(null);
+  const [resumen, setResumen] = useState<Resumen | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [destino, setDestino] = useState("");
+
+  const headers = useMemo(
+    () => ({
+      "content-type": "application/json",
+      "x-box-token": token ?? "",
+    }),
+    [token],
+  );
+
+  const refresh = useCallback(async (id: string) => {
+    const [eRes, rRes] = await Promise.all([
+      fetch(`/api/boxes/${id}/estado`, { headers }),
+      fetch(`/api/boxes/${id}/resumen-dia`, { headers }),
+    ]);
+    if (!eRes.ok || !rRes.ok) {
+      throw new Error("No se pudo actualizar el estado del box");
+    }
+    setEstado((await eRes.json()) as Estado);
+    setResumen((await rRes.json()) as Resumen);
+  }, [headers]);
+
+  useEffect(() => {
+    if (!token) {
+      setError("Falta el token del box en la URL (/llamador/<token>)");
+      return;
+    }
+    void (async () => {
+      try {
+        const res = await fetch(`/api/boxes/by-token/${token}`);
+        if (!res.ok) throw new Error("Token de box inválido");
+        const data = (await res.json()) as { box: { id: string } };
+        setBoxId(data.box.id);
+        await refresh(data.box.id);
+        setError(null);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Error");
+      }
+    })();
+  }, [token, refresh]);
+
+  async function action(path: string, body?: unknown) {
+    if (!boxId || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/boxes/${boxId}/${path}`, {
+        method: "POST",
+        headers,
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => null)) as {
+          error?: { message?: string };
+        } | null;
+        throw new Error(data?.error?.message ?? "Acción fallida");
+      }
+      await refresh(boxId);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!estado && !error) {
+    return (
+      <div className="ll-shell">
+        <p>Cargando llamador…</p>
+      </div>
+    );
+  }
+
+  const actual = estado?.turnoActual;
+
+  return (
+    <div className="ll-shell">
+      <div className="ll-top">
+        <h1>{estado?.box.nombre ?? "Llamador"}</h1>
+        <span>LBC</span>
+      </div>
+
+      {error ? <div className="ll-error">{error}</div> : null}
+
+      <section className={`ll-actual${actual ? "" : " empty"}`}>
+        <div className="label">Turno actual</div>
+        <div className="numero">{actual?.numeroPublico ?? "—"}</div>
+        <div className="label">
+          {actual ? "En atención / llamado" : "Sin llamado"}
+        </div>
+      </section>
+
+      <div className="ll-actions">
+        <button
+          type="button"
+          className="ll-btn primary full"
+          disabled={busy}
+          onClick={() => void action("llamar-siguiente")}
+        >
+          Llamar siguiente
+        </button>
+        <button
+          type="button"
+          className="ll-btn"
+          disabled={busy || !actual}
+          onClick={() => void action("volver-a-llamar")}
+        >
+          Volver a llamar
+        </button>
+        <button
+          type="button"
+          className="ll-btn"
+          disabled={busy || !actual}
+          onClick={() => void action("atendido")}
+        >
+          Atendido
+        </button>
+        <button
+          type="button"
+          className="ll-btn danger"
+          disabled={busy || !actual}
+          onClick={() => void action("ausente")}
+        >
+          Ausente
+        </button>
+      </div>
+
+      {actual && estado ? (
+        <div className="ll-derive">
+          <select
+            value={destino}
+            onChange={(e) => setDestino(e.target.value)}
+            aria-label="Fila destino"
+          >
+            <option value="">Derivar a…</option>
+            {estado.filas
+              .filter((f) => f.id !== actual.filaId)
+              .map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.letra} — {f.nombre}
+                </option>
+              ))}
+          </select>
+          <button
+            type="button"
+            className="ll-btn"
+            disabled={busy || !destino}
+            onClick={() =>
+              void action("derivar", { filaIdDestino: destino }).then(() =>
+                setDestino(""),
+              )
+            }
+          >
+            Derivar
+          </button>
+        </div>
+      ) : null}
+
+      <section className="ll-filas" aria-label="Filas">
+        {(estado?.filas ?? []).map((f) => (
+          <div key={f.id} className="ll-fila">
+            <div>
+              <strong>
+                {f.letra} · {f.nombre}
+              </strong>
+            </div>
+            <div className="count">{f.esperando}</div>
+          </div>
+        ))}
+      </section>
+
+      {resumen ? (
+        <section className="ll-resumen" aria-label="Resumen del día">
+          <div>
+            <div className="n">{resumen.atendidos}</div>
+            <div className="l">Atendidos</div>
+          </div>
+          <div>
+            <div className="n">{resumen.ausentes}</div>
+            <div className="l">Ausentes</div>
+          </div>
+          <div>
+            <div className="n">{resumen.derivados}</div>
+            <div className="l">Derivados</div>
+          </div>
+        </section>
+      ) : null}
+    </div>
+  );
+}

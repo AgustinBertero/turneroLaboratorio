@@ -32,6 +32,7 @@ npm run build
 PRINTER_MODE=mock npm start
 # turnero  http://localhost:8787/turnero/
 # llamador http://localhost:8787/llamador/demo-box-1/
+# sala     http://localhost:8787/sala/
 npm run dev                   # API watch
 npm run dev:web               # Vite + proxy /api
 ```

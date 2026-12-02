@@ -84,6 +84,38 @@ export class TurnosService {
     this.politica = p;
   }
 
+  getFilaNombre(filaId: string): string {
+    const row = this.db
+      .prepare(`SELECT nombre FROM filas WHERE id = ?`)
+      .get(filaId) as { nombre: string } | undefined;
+    if (!row) throw new Error(`fila_inexistente:${filaId}`);
+    return row.nombre;
+  }
+
+  setImpreso(turnoId: string, impreso: boolean): Turno {
+    const row = this.db
+      .prepare(
+        `UPDATE turnos SET impreso = ?
+         WHERE id = ?
+         RETURNING id, fila_id, numero, numero_publico, estado, box_id, impreso, fecha_dia, emitido_en`,
+      )
+      .get(impreso ? 1 : 0, turnoId) as
+      | {
+          id: string;
+          fila_id: string;
+          numero: number;
+          numero_publico: string;
+          estado: TurnoEstado;
+          box_id: string | null;
+          impreso: number;
+          fecha_dia: string;
+          emitido_en: string;
+        }
+      | undefined;
+    if (!row) throw new Error(`turno_inexistente:${turnoId}`);
+    return mapTurno(row);
+  }
+
   createFila(input: {
     letra: string;
     nombre: string;

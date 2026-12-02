@@ -14,11 +14,19 @@ import { assertBoxToken, extractBoxToken } from "./box-auth.js";
 import { SalaHub } from "./ws/hub.js";
 import { ConfigStore } from "./admin/config.js";
 import { getAdminStats } from "./admin/stats.js";
+import {
+  createLocalBackup,
+  listLocalBackups,
+} from "./backup/local-backup.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export type BuildAppOptions = {
   dbPath: string;
+  /** Directorio de backups locales (default: <dir-db>/backups). */
+  backupDir?: string;
+  /** Retención máxima de backups locales. */
+  backupKeep?: number;
   printer: EscPosPrinter;
   columns?: TicketColumns;
   seedDefaults?: boolean;
@@ -37,6 +45,9 @@ export async function buildApp(opts: BuildAppOptions) {
   const clock = opts.clock ?? { now: () => new Date() };
   const service = new TurnosService(db, clock);
   const config = new ConfigStore(db);
+  const backupDir =
+    opts.backupDir ?? path.join(path.dirname(opts.dbPath), "backups");
+  const backupKeep = opts.backupKeep ?? 14;
   const initialPin = opts.adminPin ?? (opts.seedDefaults ? "123456" : undefined);
   config.ensureDefaults(initialPin);
   if (opts.leyenda) config.update({ leyenda: opts.leyenda });
@@ -49,9 +60,27 @@ export async function buildApp(opts: BuildAppOptions) {
 
   const hub = new SalaHub();
   const app = Fastify({ logger: false });
+  // Llamador/botonera: POST sin body no debe fallar si mandan Content-Type json.
+  app.addContentTypeParser(
+    "application/json",
+    { parseAs: "string" },
+    (req, body, done) => {
+      const raw = typeof body === "string" ? body : "";
+      if (!raw.trim()) {
+        done(null, {});
+        return;
+      }
+      try {
+        done(null, JSON.parse(raw) as unknown);
+      } catch (err) {
+        done(err as Error, undefined);
+      }
+    },
+  );
   app.decorate("salaHub", hub);
   app.decorate("turnosService", service);
   app.decorate("configStore", config);
+  app.decorate("backupDir", backupDir);
 
   const requireAdmin = (pin: string | string[] | undefined) => {
     const value = Array.isArray(pin) ? pin[0] : pin;
@@ -226,6 +255,51 @@ export async function buildApp(opts: BuildAppOptions) {
       });
     }
     return getAdminStats(db, clock);
+  });
+
+  app.get("/api/admin/backups", async (req, reply) => {
+    if (!requireAdmin(req.headers["x-admin-pin"])) {
+      return reply.code(401).send({
+        error: { code: "pin_invalido", message: "PIN admin inválido" },
+      });
+    }
+    return {
+      backups: listLocalBackups(backupDir).map((b) => ({
+        fileName: b.fileName,
+        bytes: b.bytes,
+        mtimeMs: b.mtimeMs,
+      })),
+    };
+  });
+
+  app.post("/api/admin/backups", async (req, reply) => {
+    if (!requireAdmin(req.headers["x-admin-pin"])) {
+      return reply.code(401).send({
+        error: { code: "pin_invalido", message: "PIN admin inválido" },
+      });
+    }
+    try {
+      const backup = await createLocalBackup({
+        dbPath: opts.dbPath,
+        backupDir,
+        keep: backupKeep,
+        now: clock.now(),
+      });
+      return reply.code(201).send({
+        backup: {
+          fileName: backup.fileName,
+          bytes: backup.bytes,
+          createdAt: backup.createdAt,
+        },
+      });
+    } catch (err) {
+      return reply.code(500).send({
+        error: {
+          code: "backup_fallo",
+          message: err instanceof Error ? err.message : "Backup falló",
+        },
+      });
+    }
   });
 
   app.get<{ Params: { token: string } }>(
@@ -446,6 +520,7 @@ declare module "fastify" {
     salaHub: SalaHub;
     turnosService: TurnosService;
     configStore: ConfigStore;
+    backupDir: string;
   }
 }
 

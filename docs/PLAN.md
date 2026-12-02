@@ -16,7 +16,7 @@ Cada etapa = `wt new <slug>` + rama ≠ `main`. TDD. Sin afirmar verde sin salid
 | 4 | Llamador | Mobile first; flujo box + test botonera (11) |
 | 5 | Sala | Voz + SW cache; autoplay doc/implementado; test 9–10 |
 | 6 | Admin + stats | PIN, CRUD, ancho 32/48, stats |
-| 7 | Outbox + backup | Test 8; backup nocturno cifrado |
+| 7 | Outbox + backup | Local: SQLite en `data/backups/` + admin API (hecho). Nube/outbox cifrado: después |
 | 8 | Deploy | `DEPLOY.md`; systemd; kiosk P156; kiosk Android |
 
 **Nota:** scaffold E0 previo (brand LBC, Vitest) queda; dominio E1 en pausa hasta aprobación v2 + check HW.

@@ -11,12 +11,16 @@ class OkPrinter implements EscPosPrinter {
 
 describe("API admin", () => {
   let dbPath: string;
+  let backupDir: string;
   let app: Awaited<ReturnType<typeof buildApp>>;
 
   beforeEach(async () => {
-    dbPath = path.join(os.tmpdir(), `turnos-admin-${Date.now()}.sqlite`);
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "turnos-admin-"));
+    dbPath = path.join(root, "turnos.sqlite");
+    backupDir = path.join(root, "backups");
     app = await buildApp({
       dbPath,
+      backupDir,
       printer: new OkPrinter(),
       seedDefaults: true,
       adminPin: "123456",
@@ -25,10 +29,7 @@ describe("API admin", () => {
 
   afterEach(async () => {
     await app.close();
-    for (const s of ["", "-wal", "-shm"]) {
-      const p = dbPath + s;
-      if (fs.existsSync(p)) fs.unlinkSync(p);
-    }
+    fs.rmSync(path.dirname(dbPath), { recursive: true, force: true });
   });
 
   it("rechaza admin sin PIN", async () => {
@@ -122,5 +123,40 @@ describe("API admin", () => {
     expect(body.porFila.some((r) => r.letra === "E" && r.atendidos >= 1)).toBe(
       true,
     );
+  });
+
+  it("POST /api/admin/backups crea copia local y GET la lista", async () => {
+    const create = await app.inject({
+      method: "POST",
+      url: "/api/admin/backups",
+      headers: { "x-admin-pin": "123456" },
+    });
+    expect(create.statusCode).toBe(201);
+    const created = create.json() as {
+      backup: { fileName: string; bytes: number };
+    };
+    expect(created.backup.fileName).toMatch(/^turnos-.*\.sqlite$/);
+    expect(created.backup.bytes).toBeGreaterThan(0);
+    expect(fs.existsSync(path.join(backupDir, created.backup.fileName))).toBe(
+      true,
+    );
+
+    const list = await app.inject({
+      method: "GET",
+      url: "/api/admin/backups",
+      headers: { "x-admin-pin": "123456" },
+    });
+    expect(list.statusCode).toBe(200);
+    const body = list.json() as {
+      backups: Array<{ fileName: string; bytes: number }>;
+    };
+    expect(body.backups.some((b) => b.fileName === created.backup.fileName)).toBe(
+      true,
+    );
+  });
+
+  it("rechaza backups sin PIN", async () => {
+    const res = await app.inject({ method: "GET", url: "/api/admin/backups" });
+    expect(res.statusCode).toBe(401);
   });
 });

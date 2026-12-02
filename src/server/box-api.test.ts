@@ -92,6 +92,19 @@ describe("API llamador / box", () => {
     expect(res.statusCode).toBe(401);
   });
 
+  it("POST llamar-siguiente tolera Content-Type json sin body", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: `/api/boxes/${boxId}/llamar-siguiente`,
+      headers: {
+        "x-box-token": boxToken,
+        "content-type": "application/json",
+      },
+      payload: "",
+    });
+    expect(res.statusCode).toBe(200);
+  });
+
   it("atendido y resumen-dia cuentan", async () => {
     await app.inject({
       method: "POST",

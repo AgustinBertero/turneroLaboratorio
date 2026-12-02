@@ -39,9 +39,8 @@ export function App() {
   const [busy, setBusy] = useState(false);
   const [destino, setDestino] = useState("");
 
-  const headers = useMemo(
+  const authHeaders = useMemo(
     () => ({
-      "content-type": "application/json",
       "x-box-token": token ?? "",
     }),
     [token],
@@ -49,15 +48,15 @@ export function App() {
 
   const refresh = useCallback(async (id: string) => {
     const [eRes, rRes] = await Promise.all([
-      fetch(`/api/boxes/${id}/estado`, { headers }),
-      fetch(`/api/boxes/${id}/resumen-dia`, { headers }),
+      fetch(`/api/boxes/${id}/estado`, { headers: authHeaders }),
+      fetch(`/api/boxes/${id}/resumen-dia`, { headers: authHeaders }),
     ]);
     if (!eRes.ok || !rRes.ok) {
       throw new Error("No se pudo actualizar el estado del box");
     }
     setEstado((await eRes.json()) as Estado);
     setResumen((await rRes.json()) as Resumen);
-  }, [headers]);
+  }, [authHeaders]);
 
   useEffect(() => {
     if (!token) {
@@ -83,16 +82,24 @@ export function App() {
     setBusy(true);
     setError(null);
     try {
+      const headers: Record<string, string> = { ...authHeaders };
+      const payload = body === undefined ? undefined : JSON.stringify(body);
+      if (payload !== undefined) {
+        headers["content-type"] = "application/json";
+      }
       const res = await fetch(`/api/boxes/${boxId}/${path}`, {
         method: "POST",
         headers,
-        body: body ? JSON.stringify(body) : undefined,
+        body: payload,
       });
       if (!res.ok) {
         const data = (await res.json().catch(() => null)) as {
           error?: { message?: string };
+          message?: string;
         } | null;
-        throw new Error(data?.error?.message ?? "Acción fallida");
+        throw new Error(
+          data?.error?.message ?? data?.message ?? "Acción fallida",
+        );
       }
       await refresh(boxId);
     } catch (err) {

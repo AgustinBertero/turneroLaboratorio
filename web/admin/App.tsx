@@ -24,6 +24,7 @@ type Stats = {
   tiempoAtencionPromedioMin: number;
   picosPorHora: Array<{ hora: string; cantidad: number }>;
 };
+type BackupRow = { fileName: string; bytes: number; mtimeMs: number };
 
 const PIN_KEY = "lbc-admin-pin";
 
@@ -38,6 +39,8 @@ export function App() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [nuevaFila, setNuevaFila] = useState({ letra: "", nombre: "" });
   const [nuevoBox, setNuevoBox] = useState("");
+  const [backups, setBackups] = useState<BackupRow[]>([]);
+  const [backupBusy, setBackupBusy] = useState(false);
 
   const headers = useCallback(
     () => ({
@@ -50,19 +53,25 @@ export function App() {
   const load = useCallback(async () => {
     if (!pin) return;
     setError(null);
-    const [c, b, f, s] = await Promise.all([
+    const [c, b, f, s, bk] = await Promise.all([
       fetch("/api/admin/config", { headers: headers() }),
       fetch("/api/admin/boxes", { headers: headers() }),
       fetch("/api/filas"),
       fetch("/api/admin/stats", { headers: headers() }),
+      fetch("/api/admin/backups", { headers: headers() }),
     ]);
-    if (c.status === 401 || b.status === 401 || s.status === 401) {
+    if (
+      c.status === 401 ||
+      b.status === 401 ||
+      s.status === 401 ||
+      bk.status === 401
+    ) {
       sessionStorage.removeItem(PIN_KEY);
       setPin("");
       setError("PIN inválido");
       return;
     }
-    if (!c.ok || !b.ok || !f.ok || !s.ok) {
+    if (!c.ok || !b.ok || !f.ok || !s.ok || !bk.ok) {
       setError("No se pudo cargar el panel");
       return;
     }
@@ -70,6 +79,7 @@ export function App() {
     setBoxes(((await b.json()) as { boxes: Box[] }).boxes);
     setFilas(((await f.json()) as { filas: Fila[] }).filas);
     setStats((await s.json()) as Stats);
+    setBackups(((await bk.json()) as { backups: BackupRow[] }).backups);
   }, [headers, pin]);
 
   useEffect(() => {
@@ -133,6 +143,27 @@ export function App() {
     setNuevoBox("");
     setOk("Box creado");
     await load();
+  }
+
+  async function runBackup() {
+    setBackupBusy(true);
+    setOk(null);
+    setError(null);
+    try {
+      const res = await fetch("/api/admin/backups", {
+        method: "POST",
+        headers: headers(),
+      });
+      if (!res.ok) {
+        setError("No se pudo crear el backup local");
+        return;
+      }
+      const body = (await res.json()) as { backup: { fileName: string } };
+      setOk(`Backup local: ${body.backup.fileName}`);
+      await load();
+    } finally {
+      setBackupBusy(false);
+    }
   }
 
   if (!pin) {
@@ -368,6 +399,43 @@ export function App() {
             Agregar box
           </button>
         </form>
+      </section>
+
+      <section className="ad-card">
+        <h2>Backups locales</h2>
+        <p style={{ color: "var(--grey)", marginTop: 0 }}>
+          Copia SQLite en disco del equipo. Subida a la nube: más adelante.
+        </p>
+        <button
+          className="ad-btn"
+          type="button"
+          disabled={backupBusy}
+          onClick={() => void runBackup()}
+        >
+          {backupBusy ? "Creando…" : "Crear backup ahora"}
+        </button>
+        {backups.length === 0 ? (
+          <p style={{ color: "var(--grey)" }}>Todavía no hay backups.</p>
+        ) : (
+          <table className="ad-table">
+            <thead>
+              <tr>
+                <th>Archivo</th>
+                <th>Tamaño</th>
+                <th>Fecha</th>
+              </tr>
+            </thead>
+            <tbody>
+              {backups.map((b) => (
+                <tr key={b.fileName}>
+                  <td className="ad-mono">{b.fileName}</td>
+                  <td>{Math.max(1, Math.round(b.bytes / 1024))} KB</td>
+                  <td>{new Date(b.mtimeMs).toLocaleString("es-AR")}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
       </section>
     </div>
   );

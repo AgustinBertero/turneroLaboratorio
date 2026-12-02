@@ -53,5 +53,10 @@ export function migrate(db: Database.Database): void {
 
     CREATE INDEX IF NOT EXISTS idx_turnos_espera
       ON turnos (fecha_dia, estado, emitido_en);
+
+    CREATE TABLE IF NOT EXISTS config (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    );
   `);
 }

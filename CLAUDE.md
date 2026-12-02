@@ -33,11 +33,12 @@ PRINTER_MODE=mock npm start
 # turnero  http://localhost:8787/turnero/
 # llamador http://localhost:8787/llamador/demo-box-1/
 # sala     http://localhost:8787/sala/
+# admin    http://localhost:8787/admin/   PIN demo: 123456
 npm run dev                   # API watch
 npm run dev:web               # Vite + proxy /api
 ```
 
-Puerto default `8787`. `PRINTER_MODE=mock|usb|network`. Token demo: `demo-box-1`. Ver `.env.example`.
+Puerto default `8787`. `PRINTER_MODE=mock|usb|network`. Token demo: `demo-box-1`. PIN admin demo: `123456`. Ver `.env.example`.
 
 ## Cómo testear
 

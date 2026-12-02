@@ -19,6 +19,7 @@ export default defineConfig({
         turnero: path.resolve("web/turnero/index.html"),
         llamador: path.resolve("web/llamador/index.html"),
         sala: path.resolve("web/sala/index.html"),
+        admin: path.resolve("web/admin/index.html"),
       },
     },
   },

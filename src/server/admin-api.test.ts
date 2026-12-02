@@ -1,0 +1,126 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { buildApp } from "./app.js";
+import type { EscPosPrinter } from "./print/printer.js";
+
+class OkPrinter implements EscPosPrinter {
+  async print(): Promise<void> {}
+}
+
+describe("API admin", () => {
+  let dbPath: string;
+  let app: Awaited<ReturnType<typeof buildApp>>;
+
+  beforeEach(async () => {
+    dbPath = path.join(os.tmpdir(), `turnos-admin-${Date.now()}.sqlite`);
+    app = await buildApp({
+      dbPath,
+      printer: new OkPrinter(),
+      seedDefaults: true,
+      adminPin: "123456",
+    });
+  });
+
+  afterEach(async () => {
+    await app.close();
+    for (const s of ["", "-wal", "-shm"]) {
+      const p = dbPath + s;
+      if (fs.existsSync(p)) fs.unlinkSync(p);
+    }
+  });
+
+  it("rechaza admin sin PIN", async () => {
+    const res = await app.inject({ method: "GET", url: "/api/admin/config" });
+    expect(res.statusCode).toBe(401);
+  });
+
+  it("con PIN válido lee y actualiza config", async () => {
+    const get = await app.inject({
+      method: "GET",
+      url: "/api/admin/config",
+      headers: { "x-admin-pin": "123456" },
+    });
+    expect(get.statusCode).toBe(200);
+    const cfg = get.json() as { leyenda: string; printerColumns: number };
+    expect(cfg.printerColumns).toBe(32);
+
+    const put = await app.inject({
+      method: "PUT",
+      url: "/api/admin/config",
+      headers: { "x-admin-pin": "123456", "content-type": "application/json" },
+      payload: {
+        leyenda: "Nueva leyenda del laboratorio",
+        printerColumns: 48,
+      },
+    });
+    expect(put.statusCode).toBe(200);
+    const updated = put.json() as { leyenda: string; printerColumns: number };
+    expect(updated.leyenda).toBe("Nueva leyenda del laboratorio");
+    expect(updated.printerColumns).toBe(48);
+  });
+
+  it("crea una fila nueva desde admin", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/admin/filas",
+      headers: { "x-admin-pin": "123456", "content-type": "application/json" },
+      payload: { letra: "X", nombre: "Rayos", preferencial: false },
+    });
+    expect(res.statusCode).toBe(201);
+    const body = res.json() as { fila: { letra: string; nombre: string } };
+    expect(body.fila.letra).toBe("X");
+
+    const list = await app.inject({ method: "GET", url: "/api/filas" });
+    const filas = (list.json() as { filas: Array<{ letra: string }> }).filas;
+    expect(filas.some((f) => f.letra === "X")).toBe(true);
+  });
+
+  it("GET stats del día no viene vacío tras emitir y atender", async () => {
+    const filas = (
+      await app.inject({ method: "GET", url: "/api/filas" })
+    ).json() as { filas: Array<{ id: string; letra: string }> };
+    const e = filas.filas.find((f) => f.letra === "E")!;
+    await app.inject({
+      method: "POST",
+      url: "/api/turnos",
+      payload: { filaId: e.id },
+    });
+
+    const boxes = await app.inject({
+      method: "GET",
+      url: "/api/admin/boxes",
+      headers: { "x-admin-pin": "123456" },
+    });
+    expect(boxes.statusCode).toBe(200);
+    const boxId = (boxes.json() as { boxes: Array<{ id: string; token: string }> })
+      .boxes[0]!;
+
+    await app.inject({
+      method: "POST",
+      url: `/api/boxes/${boxId.id}/llamar-siguiente`,
+      headers: { "x-box-token": boxId.token },
+    });
+    await app.inject({
+      method: "POST",
+      url: `/api/boxes/${boxId.id}/atendido`,
+      headers: { "x-box-token": boxId.token },
+    });
+
+    const stats = await app.inject({
+      method: "GET",
+      url: "/api/admin/stats",
+      headers: { "x-admin-pin": "123456" },
+    });
+    expect(stats.statusCode).toBe(200);
+    const body = stats.json() as {
+      porFila: Array<{ letra: string; atendidos: number }>;
+      totales: { atendidos: number };
+    };
+    expect(body.totales.atendidos).toBeGreaterThanOrEqual(1);
+    expect(body.porFila.some((r) => r.letra === "E" && r.atendidos >= 1)).toBe(
+      true,
+    );
+  });
+});

@@ -12,6 +12,8 @@ import { LBC_BRAND } from "../shared/brand.js";
 import { APP_DEFAULTS } from "../shared/defaults.js";
 import { assertBoxToken, extractBoxToken } from "./box-auth.js";
 import { SalaHub } from "./ws/hub.js";
+import { ConfigStore } from "./admin/config.js";
+import { getAdminStats } from "./admin/stats.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -23,6 +25,8 @@ export type BuildAppOptions = {
   clock?: Clock;
   staticRoot?: string;
   leyenda?: string;
+  /** PIN inicial local / tests (default 123456 si seedDefaults). */
+  adminPin?: string;
 };
 
 export type AppInstance = Awaited<ReturnType<typeof buildApp>>;
@@ -32,20 +36,27 @@ export async function buildApp(opts: BuildAppOptions) {
   migrate(db);
   const clock = opts.clock ?? { now: () => new Date() };
   const service = new TurnosService(db, clock);
+  const config = new ConfigStore(db);
+  const initialPin = opts.adminPin ?? (opts.seedDefaults ? "123456" : undefined);
+  config.ensureDefaults(initialPin);
+  if (opts.leyenda) config.update({ leyenda: opts.leyenda });
+  if (opts.columns) config.update({ printerColumns: opts.columns });
+
   if (opts.seedDefaults) {
     service.seedFilasLaboratorio();
     service.seedBoxDemo();
   }
 
-  const columns = opts.columns ?? 32;
-  const leyenda =
-    opts.leyenda ??
-    "Aguarde a ser llamado en la pantalla. Gracias por su visita.";
-
   const hub = new SalaHub();
   const app = Fastify({ logger: false });
   app.decorate("salaHub", hub);
   app.decorate("turnosService", service);
+  app.decorate("configStore", config);
+
+  const requireAdmin = (pin: string | string[] | undefined) => {
+    const value = Array.isArray(pin) ? pin[0] : pin;
+    return config.verifyAdminPin(value ?? null);
+  };
 
   app.addHook("onClose", async () => {
     service.close();
@@ -72,17 +83,149 @@ export async function buildApp(opts: BuildAppOptions) {
     }
 
     const personasAdelante = service.countEsperando(filaId);
+    const cfg = config.get();
     const result = await emitirConImpresion({
       service,
       filaId,
       printer: opts.printer,
-      columns,
+      columns: cfg.printerColumns,
       personasAdelante,
-      leyenda,
+      leyenda: cfg.leyenda,
       labNombre: LBC_BRAND.name,
     });
 
     return reply.code(201).send(result);
+  });
+
+  app.get("/api/admin/config", async (req, reply) => {
+    if (!requireAdmin(req.headers["x-admin-pin"])) {
+      return reply.code(401).send({
+        error: { code: "pin_invalido", message: "PIN admin inválido" },
+      });
+    }
+    return config.get();
+  });
+
+  app.put<{
+    Body: {
+      leyenda?: string;
+      printerColumns?: 32 | 48;
+      brandGreen?: string;
+      brandGrey?: string;
+      adminPin?: string;
+    };
+  }>("/api/admin/config", async (req, reply) => {
+    if (!requireAdmin(req.headers["x-admin-pin"])) {
+      return reply.code(401).send({
+        error: { code: "pin_invalido", message: "PIN admin inválido" },
+      });
+    }
+    const body = req.body ?? {};
+    if (body.adminPin) config.setAdminPin(body.adminPin);
+    return config.update({
+      leyenda: body.leyenda,
+      printerColumns: body.printerColumns,
+      brandGreen: body.brandGreen,
+      brandGrey: body.brandGrey,
+    });
+  });
+
+  app.get("/api/admin/boxes", async (req, reply) => {
+    if (!requireAdmin(req.headers["x-admin-pin"])) {
+      return reply.code(401).send({
+        error: { code: "pin_invalido", message: "PIN admin inválido" },
+      });
+    }
+    return { boxes: service.listBoxes() };
+  });
+
+  app.post<{
+    Body: { nombre?: string; filaIds?: string[] };
+  }>("/api/admin/boxes", async (req, reply) => {
+    if (!requireAdmin(req.headers["x-admin-pin"])) {
+      return reply.code(401).send({
+        error: { code: "pin_invalido", message: "PIN admin inválido" },
+      });
+    }
+    const nombre = req.body?.nombre?.trim();
+    const filaIds = req.body?.filaIds ?? service.listFilasActivas().map((f) => f.id);
+    if (!nombre) {
+      return reply.code(400).send({
+        error: { code: "nombre_requerido", message: "Falta nombre" },
+      });
+    }
+    const id = service.createBox({ nombre, filaIds });
+    const box = service.getBox(id)!;
+    return reply.code(201).send({ box: { ...box, filaIds } });
+  });
+
+  app.post<{
+    Body: {
+      letra?: string;
+      nombre?: string;
+      preferencial?: boolean;
+      orden?: number;
+    };
+  }>("/api/admin/filas", async (req, reply) => {
+    if (!requireAdmin(req.headers["x-admin-pin"])) {
+      return reply.code(401).send({
+        error: { code: "pin_invalido", message: "PIN admin inválido" },
+      });
+    }
+    const letra = req.body?.letra?.trim().toUpperCase();
+    const nombre = req.body?.nombre?.trim();
+    if (!letra || !nombre) {
+      return reply.code(400).send({
+        error: { code: "datos_requeridos", message: "Faltan letra/nombre" },
+      });
+    }
+    const id = service.createFila({
+      letra,
+      nombre,
+      preferencial: Boolean(req.body?.preferencial),
+      orden: req.body?.orden,
+    });
+    return reply.code(201).send({
+      fila: {
+        id,
+        letra,
+        nombre,
+        preferencial: Boolean(req.body?.preferencial),
+      },
+    });
+  });
+
+  app.patch<{
+    Params: { filaId: string };
+    Body: {
+      nombre?: string;
+      preferencial?: boolean;
+      activa?: boolean;
+      orden?: number;
+    };
+  }>("/api/admin/filas/:filaId", async (req, reply) => {
+    if (!requireAdmin(req.headers["x-admin-pin"])) {
+      return reply.code(401).send({
+        error: { code: "pin_invalido", message: "PIN admin inválido" },
+      });
+    }
+    try {
+      service.updateFila(req.params.filaId, req.body ?? {});
+      return { ok: true };
+    } catch {
+      return reply.code(404).send({
+        error: { code: "fila_inexistente", message: "Fila no encontrada" },
+      });
+    }
+  });
+
+  app.get("/api/admin/stats", async (req, reply) => {
+    if (!requireAdmin(req.headers["x-admin-pin"])) {
+      return reply.code(401).send({
+        error: { code: "pin_invalido", message: "PIN admin inválido" },
+      });
+    }
+    return getAdminStats(db, clock);
   });
 
   app.get<{ Params: { token: string } }>(
@@ -275,6 +418,7 @@ export async function buildApp(opts: BuildAppOptions) {
       reply.redirect("/llamador/demo-box-1/"),
     );
     app.get("/sala", async (_req, reply) => reply.redirect("/sala/"));
+    app.get("/admin", async (_req, reply) => reply.redirect("/admin/"));
     app.setNotFoundHandler((req, reply) => {
       if (req.url.startsWith("/api/")) {
         return reply.code(404).send({
@@ -287,6 +431,9 @@ export async function buildApp(opts: BuildAppOptions) {
       if (req.url.startsWith("/sala")) {
         return reply.sendFile("sala/index.html");
       }
+      if (req.url.startsWith("/admin")) {
+        return reply.sendFile("admin/index.html");
+      }
       return reply.sendFile("turnero/index.html");
     });
   }
@@ -298,6 +445,7 @@ declare module "fastify" {
   interface FastifyInstance {
     salaHub: SalaHub;
     turnosService: TurnosService;
+    configStore: ConfigStore;
   }
 }
 

@@ -408,6 +408,52 @@ export class TurnosService {
     return row ?? null;
   }
 
+  listBoxes(): Array<{
+    id: string;
+    nombre: string;
+    token: string;
+    filaIds: string[];
+  }> {
+    const boxes = this.db
+      .prepare(
+        `SELECT id, nombre, token FROM boxes WHERE activo = 1 ORDER BY nombre ASC`,
+      )
+      .all() as Array<{ id: string; nombre: string; token: string }>;
+    const link = this.db.prepare(
+      `SELECT fila_id FROM box_filas WHERE box_id = ?`,
+    );
+    return boxes.map((b) => ({
+      ...b,
+      filaIds: (link.all(b.id) as Array<{ fila_id: string }>).map((r) => r.fila_id),
+    }));
+  }
+
+  updateFila(
+    filaId: string,
+    input: { nombre?: string; preferencial?: boolean; activa?: boolean; orden?: number },
+  ): void {
+    const row = this.db
+      .prepare(`SELECT id FROM filas WHERE id = ?`)
+      .get(filaId) as { id: string } | undefined;
+    if (!row) throw new Error(`fila_inexistente:${filaId}`);
+    if (input.nombre !== undefined) {
+      this.db.prepare(`UPDATE filas SET nombre = ? WHERE id = ?`).run(input.nombre, filaId);
+    }
+    if (input.preferencial !== undefined) {
+      this.db
+        .prepare(`UPDATE filas SET preferencial = ? WHERE id = ?`)
+        .run(input.preferencial ? 1 : 0, filaId);
+    }
+    if (input.activa !== undefined) {
+      this.db
+        .prepare(`UPDATE filas SET activa = ? WHERE id = ?`)
+        .run(input.activa ? 1 : 0, filaId);
+    }
+    if (input.orden !== undefined) {
+      this.db.prepare(`UPDATE filas SET orden = ? WHERE id = ?`).run(input.orden, filaId);
+    }
+  }
+
   getTurnoActualBox(boxId: string): Turno | null {
     const row = this.db
       .prepare(

@@ -68,3 +68,4 @@ console.log(
 console.log(`turnero  http://127.0.0.1:${port}/turnero/`);
 console.log(`llamador http://127.0.0.1:${port}/llamador/demo-box-1/`);
 console.log(`sala     http://127.0.0.1:${port}/sala/`);
+console.log(`admin    http://127.0.0.1:${port}/admin/  (PIN demo 123456)`);

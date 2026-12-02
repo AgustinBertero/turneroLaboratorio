@@ -1,8 +1,9 @@
 # SPEC — Sistema de gestión de turnos (laboratorio bioquímico)
 
-**Estado:** aprobada (2026-12-01). Decisiones §19 cerradas. Implementación por etapas E0–E8.
+**Estado:** aprobada v2 (2026-12-02). Gate siguiente: `HARDWARE-CHECK` en P156 real; después etapa 1.  
+**Supersede:** spec v1 (mini PC N100 + 2 salidas HDMI + impresora Ethernet 80 mm).
 
-**Cliente:** Laboratorio de análisis bioquímicos, Santiago del Estero, Argentina.  
+**Cliente / marca UI:** Laboratorio Bioquímico Central (LBC), Santiago del Estero.  
 **Producto:** turnero + llamador + pantalla de sala + panel admin + sync/backup.  
 **Versión de alcance:** v1.
 
@@ -10,59 +11,73 @@
 
 ## 1. Principio rector
 
-La mini PC del laboratorio es la **única fuente de verdad**. Todo turno, llamado, estado y configuración nace y se resuelve ahí.
+El **all-in-one VYSE P156 en recepción** es la **única fuente de verdad**. Todo turno, llamado, estado y configuración nace y se resuelve ahí.
 
 La nube es **réplica de solo lectura** (más receptor de backups). Nunca origina turnos ni llamados.
 
-Sin internet no es modo degradado: es el modo normal. Si el cable de red hacia afuera se corta un martes a la mañana con la sala llena, el laboratorio no se entera.
+Sin internet no es modo degradado: es el modo normal. Si se corta el enlace un martes a la mañana con la sala llena, el laboratorio no se entera.
 
-Diseño obligatorio desde el primer commit:
+Desde el primer commit de producto:
 
-- Un solo proceso Node en la mini PC.
-- Base SQLite local (archivo).
-- Frontends buildeados y servidos como estáticos (cero CDN).
-- Impresión ESC/POS por TCP 9100 en la LAN.
-- Audio de sala con fragmentos pregrabados en disco.
-- Outbox local que empuja a la nube cuando hay enlace; si no hay, acumula.
+- Un solo proceso Node en el all-in-one.
+- SQLite local en **WAL**.
+- Frontends buildeados y servidos como estáticos (cero CDN; fuentes locales).
+- Impresión ESC/POS detrás de interfaz (`EscPosUsb` | `EscPosNetwork`).
+- Audio de sala en el **cliente Android de la TV** (el POS no tiene parlantes).
+- Pantalla de sala = **cliente de red**, no segunda ventana local.
+- Outbox local que empuja a la nube cuando hay enlace.
 
 ---
 
-## 2. Hardware (ya comprado)
+## 2. Hardware (comprado — limitaciones exactas)
 
-| Pieza | Rol |
-|-------|-----|
-| Mini PC Intel N100, 16 GB RAM, SSD 512 GB, Linux, 2 salidas de video | Servidor + kioscos |
-| Panel táctil capacitivo 15" (salida video 1) | Turnero (tótem recepción) |
-| Smart TV 43" por HDMI ~15 m (salida video 2) | Pantalla de sala (monitor tonto) |
-| Xprinter XP-V320N 80 mm, Ethernet | Tickets ESC/POS TCP :9100 |
-| Celulares / notebooks / PCs de la LAN | Llamadores (navegador) |
+### 2.1 Terminal — VYSE All-in-One POS, modelo P156
 
-**Fuera de v1 (solo dejar endpoint):** botoneras ESP32 por box.
+| Hecho | Implicación |
+|-------|-------------|
+| Intel Core i5 2ª gen (Sandy Bridge, 2011), iGPU HD Graphics 3000 | Sin aceleración gráfica moderna → UI liviana (ver §8) |
+| 8 GB RAM, no expandible; SSD 256 GB | Un proceso Node; sin stacks pesados |
+| Pantalla 15,6" capacitiva multitouch 1920×1080 | Turnero a pantalla completa |
+| Viene con Windows 11 (bypass, sin TPM 2.0) | **No se queda Windows.** Ubuntu LTS o Debian estable. Windows Update a las 10 hs no puede tumbar el turnero |
+| Impresora térmica **integrada 58 mm**, USB interno, ESC/POS | Driver lógico propio; ancho default **32 columnas** |
+| **Sin parlantes** | La voz **no** sale del all-in-one |
+| Cable de red al router; IP fija por reserva DHCP | **No wifi** en esta máquina |
+
+### 2.2 Pantalla de sala — Smart TV 43" + cajita Android TV
+
+| Hecho | Implicación |
+|-------|-------------|
+| TV lejos del tótem (>15 m); **no se puede pasar cable** | **No** hay segunda salida de video local |
+| Cajita Android → HDMI a la TV; wifi a la LAN | Cliente kiosco que abre la URL del all-in-one |
+| Voz por parlantes de la TV | Reproduce el **cliente** sala (Web Audio), no el servidor |
+
+### 2.3 Llamadores
+
+- Celulares, notebooks y PCs ya existentes en la LAN; solo navegador.
+- Secretaría: PCs. Boxes de extracción: **celulares** (mobile first).
+- v2: botoneras ESP32 — no implementar; endpoint HTTP listo y testeado.
+
+### 2.4 Etapa 0 obligatoria
+
+Antes de instalar SO definitivo ni código de producto: validar hardware con live USB. Procedimiento en `docs/HARDWARE-CHECK.md`. El equipo tiene **30 días de devolución**: ese check decide si se devuelve o se sigue.
 
 ---
 
 ## 3. Objetivos de v1
 
-1. Paciente saca turno en tótem táctil y recibe ticket impreso.
-2. Box llama siguiente / rellama / marca atendido o ausente / deriva.
-3. Sala muestra y anuncia por voz el llamado actual + historial corto.
-4. Admin configura filas, boxes, marca, leyenda, prioridad y ve estadísticas.
-5. Eventos y backup salen a la nube cuando hay internet, sin bloquear operación local.
+1. Paciente saca turno en el all-in-one y recibe ticket 58 mm.
+2. Box llama siguiente / rellama / atendido / ausente / deriva (mobile first).
+3. Sala (Android) muestra y anuncia por voz; reconecta y re-sincroniza sola.
+4. Admin configura filas, boxes, marca, leyenda, prioridad, ancho impresión 32/48, stats.
+5. Outbox + backup nocturno cifrado; nube solo lee.
 
 ---
 
 ## 4. Fuera de alcance (v1)
 
-No construir:
+No construir: publicidad/noticias en sala, WhatsApp, multi-sede operativa, app nativa, QR/DNI, turnos online, botonera física ESP32.
 
-- Publicidad en pantalla de sala / franja de noticias.
-- Aviso por WhatsApp.
-- Multi-sede operativa.
-- App móvil nativa.
-- Lector QR / DNI.
-- Turnos sacados online (la nube no origina).
-
-**Modelo de datos:** no cerrar la puerta a `sede_id` ni a slots de publicidad futuros (columnas/`NULL` opcionales o tablas vacías listas), pero sin UI ni lógica de esas features.
+Modelo de datos: no cerrar puerta a `sede_id` ni slots de publicidad futuros (nullable / sin UI).
 
 ---
 
@@ -70,53 +85,45 @@ No construir:
 
 | Capa | Tecnología |
 |------|------------|
-| Runtime | Node 22 + TypeScript |
+| Runtime | Node 22 + TypeScript — **un solo proceso** |
 | HTTP | Fastify |
-| Tiempo real LAN | `ws` (WebSocket) |
-| Persistencia | `better-sqlite3` (archivo único) |
-| UI | Vite + React + TypeScript (4 apps o 1 monorepo de front con rutas) |
-| Impresión | ESC/POS a mano o `node-thermal-printer`, socket TCP :9100 |
-| Tests | Vitest (unit/integration) + Playwright (e2e UI) |
-| Proceso prod | Un solo proceso Node; **sin Docker en producción**, sin orquestador, sin broker de mensajes |
+| Tiempo real LAN | `ws` |
+| Persistencia | `better-sqlite3` en **modo WAL** |
+| UI | Vite + React + TS — **4 entrypoints** (turnero, llamador, sala, admin) |
+| Impresión | ESC/POS a mano; interfaz `EscPosPrinter` + `EscPosUsb` + `EscPosNetwork` |
+| Tests | Vitest + Playwright |
+| Prod | Sin Docker, sin orquestador, sin broker |
 
-Frontends: build estático servido por el mismo Fastify. Assets (fuentes, logo, audios) en disco local.
+Auth admin: **PIN 6 dígitos** (hasheado).  
+Timezone default: `America/Argentina/Cordoba`.  
+Nube: paquete opcional en monorepo; lab no depende de que esté deployada.
 
 ---
 
 ## 6. Arquitectura
 
 ```
-[Táctil kiosk] ──HTTP──┐
-[Llamador LAN] ──HTTP/WS──┤
-[Pantalla sala] ──HTTP/WS──┤── Fastify+ws (proceso único) ── better-sqlite3
-[Panel admin]  ──HTTP─────┘         │
-                                    ├── impresora TCP :9100
-                                    └── outbox → nube (cuando hay enlace)
+[All-in-one P156 localhost]
+  Turnero (Chromium kiosk) ──HTTP──┐
+  Impresora USB 58 mm ◄── EscPosUsb ┤
+                                    ├── Fastify+ws + SQLite WAL
+[Celulares/PCs LAN] Llamador ──HTTP/WS──┤
+[Android TV box] Sala ──HTTP/WS/audio───┤
+[Admin LAN/WAN] ──HTTP──────────────────┘
+                         │
+                         └── outbox → nube (cuando hay enlace)
+
+EscPosNetwork (TCP :9100) = plan B si USB integrado falla en Linux
+  (ej. Xprinter 80 mm Ethernet; columnas 48).
 ```
 
-### 6.1 Proceso único
+### 6.1 Quién imprime
 
-- Puerto HTTP configurable (default `8787`).
-- Sirve API REST + WebSocket + estáticos (`/turnero`, `/llamador`, `/sala`, `/admin`).
-- Jobs en-proceso: reset diario de numeración, flush de outbox, backup diario.
+**Solo el turnero** (proceso servidor en el all-in-one) imprime. Llamador/sala/admin no tocan la impresora.
 
-### 6.2 Offline-first
+### 6.2 Día operativo
 
-| Recurso | Origen de verdad |
-|---------|------------------|
-| Turnos, llamados, estados | SQLite local |
-| Config (filas, boxes, PIN, marca) | SQLite local |
-| Logo / colores / audios | Disco local |
-| Nube | Copia eventual vía outbox + backup cifrado |
-
-Si la impresora falla: el turno **igual se emite** y queda `impreso = false`.  
-Si la nube falla: outbox crece; operación local intacta.
-
-### 6.3 Reloj y día operativo
-
-- Día de negocio = fecha local del sistema (`America/Argentina/Cordoba` o timezone configurable; default Argentina).
-- Reset de contadores de numeración a las **00:00** hora local.
-- Tests deben fijar reloj (fake timers / clock inyectable).
+Fecha local; timezone configurable (default Córdoba). Reset de contadores a las **00:00** local. Clock inyectable en tests.
 
 ---
 
@@ -124,7 +131,7 @@ Si la nube falla: outbox crece; operación local intacta.
 
 ### 7.1 Filas (configurables)
 
-Semilla inicial sugerida (no hardcodeada en lógica de negocio):
+Semilla (no hardcodeada en lógica):
 
 | Letra | Nombre | Preferencial |
 |-------|--------|--------------|
@@ -133,366 +140,237 @@ Semilla inicial sugerida (no hardcodeada en lógica de negocio):
 | P | Atención preferencial | sí |
 | C | Consultas y presupuestos | no |
 
-El laboratorio puede agregar, renombrar, desactivar o eliminar (soft-delete o `activa=false`) sin tocar código.
-
-Campos mínimos:
-
-- `id`, `letra` (única, 1–2 chars), `nombre`, `preferencial` (bool), `activa`, `orden`, `creada_en`
-- Opcional futuro: `sede_id` nullable
+CRUD sin tocar código: agregar, renombrar, desactivar.
 
 ### 7.2 Numeración
 
-- Formato: `{LETRA}-{NNN}` con padding a 3 dígitos: `E-001`, `E-002`, `R-001`.
-- Contador **por fila y por día**.
-- Reset diario a las 00:00.
-- **No saltear números** dentro del mismo día/fila (incluso si impresión falla o turno queda ausente).
-- Asignación atómica en SQLite (transacción + fila de contador del día).
+`{LETRA}-{NNN}` → `E-001`. Contador por fila y por día. Reset 00:00. **No saltear** números. Asignación atómica (transacción SQLite).
 
 ### 7.3 Boxes
 
-- Cantidad ilimitada.
-- Nombre libre (`Box 1`, `Secretaría`, …).
-- Cada box atiende un subconjunto de filas (relación N:M) o todas.
-- Token opaco por box para URL de llamador y header de botonera.
-- Opcional futuro: `sede_id` nullable.
+Ilimitados; nombre libre; N:M con filas; token opaco en URL/header.
 
-### 7.4 Estados de un turno
+### 7.4 Estados
 
 ```
-emitido → llamado → atendido
-                 → ausente
-                 → derivado (queda registro; paciente sigue con mismo número en otra fila / nuevo estado en destino)
+esperando → llamado → atendido | ausente
+          → derivado (mismo numero_publico; pasa a fila destino)
 ```
 
-Notas:
+Volver a llamar: reemite anuncio; no cambia número.
 
-- **Derivar:** conserva el **número original** del paciente (mismo `numero_publico` / misma letra-número). Se registra evento de derivación y el turno pasa a la fila destino en estado esperando (o equivalente), sin emitir número nuevo.
-- **Volver a llamar:** no cambia estado ni número; reemite anuncio (WS + voz).
+### 7.5 Prioridad (configurable, testeada)
 
-### 7.5 Política de prioridad (configurable, testeada)
-
-Al “llamar siguiente” para un box:
-
-1. Considerar solo turnos en espera de filas que el box atiende.
-2. Si la política activa es `preferencial_primero` (default):
-   - Si existe al menos un turno en fila con `preferencial=true`, elegir el más antiguo de esas filas preferenciales.
-   - Si no, FIFO entre el resto de filas atendidas por el box.
-3. Otras políticas futuras (solo dejar enum/extensible): `fifo_puro`.
-
-La política se guarda en configuración global y se evalúa en servidor (nunca solo en UI).
+Default `preferencial_primero`: si hay esperando en fila `preferencial=true` atendida por el box, sale el más antiguo de esas; si no, FIFO del resto. Extensible a `fifo_puro`.
 
 ### 7.6 Concurrencia
 
-Dos boxes que llaman “siguiente” a la vez **no** pueden obtener el mismo turno.
-
-Mecanismo: transacción SQLite síncrona (`BEGIN IMMEDIATE`) que selecciona y marca el turno en un solo paso. Test obligatorio aunque el driver sea single-threaded (simular solapamiento a nivel de API/capa de servicio con workers o llamadas concurrentes al mismo process).
+Dos “llamar siguiente” no entregan el mismo turno. `BEGIN IMMEDIATE` (o equivalente) al reclamar. Test obligatorio aunque el driver sea síncrono.
 
 ---
 
-## 8. Las cinco piezas
+## 8. Restricción UI por iGPU (HD 3000)
 
-### 8.1 Turnero (tótem táctil)
+En **turnero** y **pantalla de sala**:
 
-Ruta UI: `/turnero`
+- NADA de animaciones pesadas, blur, sombras compuestas, transiciones de layout, WebGL.
+- Colores planos, bordes 1px, tipografía grande.
+- Turnero: botones enormes, alto contraste, un toque = un ticket; sin menús anidados ni gestos.
 
-- Botones grandes por fila activa; legibles ~1 m; pensado para adultos mayores.
-- Al tocar: crea turno, intenta imprimir, muestra el número **3 s** en pantalla.
-- Ticket: número, nombre de fila, fecha, hora, cantidad de personas adelante, leyenda configurable.
-- Menú ajustes protegido por PIN (impresora IP, volumen UI si aplica, salir a ajuste de red no — eso es SO).
-- Si impresora timeout/error: turno emitido igual; aviso discreto “No se pudo imprimir; anotá el número”.
-
-### 8.2 Llamador (navegador LAN)
-
-Ruta UI: `/llamador/:boxToken` (token en URL; sin login complejo).
-
-- Contadores por fila (esperando).
-- Acciones: llamar siguiente, volver a llamar, atendido, ausente, derivar a otra fila.
-- Resumen del día: atendidos, ausentes, derivados.
-- Layout usable en celular vertical.
-
-Auth: poseer el token del box = permiso de operar ese box. Token en header también para API de botonera.
-
-### 8.3 Pantalla de sala
-
-Ruta UI: `/sala`
-
-- Turno llamado actual en grande + box destino.
-- Últimos 3 llamados más chicos.
-- Logo y colores del laboratorio (config).
-- **Voz:** fragmentos WAV/OGG en disco (`/media/voz/…`): letras, dígitos, “box”, números de box. Concatenación y reproducción con **Web Audio API**. Sin TTS nube, sin `speechSynthesis` del navegador como dependencia. Mismo sonido siempre; funciona sin internet. Audio sale por HDMI de la salida 2.
-- Reconexión automática al WebSocket tras corte (test Playwright o unit del cliente WS).
-
-### 8.4 Panel web (admin)
-
-Ruta UI: `/admin` (proteger con PIN o password local; detalle en implementación tras aprobación — default: PIN de 4–6 dígitos almacenado hasheado).
-
-- CRUD filas, boxes (y filas que atienden), logo, colores, leyenda ticket, política prioridad, textos.
-- Estadísticas: atendidos por fila y por box; tiempo promedio espera; tiempo promedio atención; picos por hora.
-- Acceso LAN siempre; desde internet solo si hay port-forward/túnel (no es responsabilidad del app abrir el mundo; documentar en DEPLOY).
-
-### 8.5 Sincronización y backup
-
-**Outbox**
-
-- Cada evento de dominio relevante se inserta en `outbox` con `id` idempotente (UUID o hash estable del evento).
-- Worker periódicamente POST a la nube.
-- Reenviar el mismo evento **no duplica** en destino (idempotency-key = `id` del evento).
-- La nube solo acepta y almacena/lee; **nunca** escribe turnos de vuelta al laboratorio en v1.
-
-**Backup**
-
-- Diario: copiar archivo SQLite (o `.backup` API de SQLite), cifrar (AES-256-GCM o equivalente), subir a la nube.
-- Si nube caída una semana: outbox + backups locales acumulan; operación OK.
-
-**Alcance nube v1 (mínimo):** endpoint(s) receptores documentados; puede ser un servicio mínimo aparte o stub + contrato. **Propuesta:** en v1 el laboratorio incluye cliente outbox + interfaz `CloudClient`; el deploy de la nube puede ser un Fastify mínimo en VPS Bertium. Confirmar en aprobación si la nube se implementa en este mismo repo (`apps/cloud`) o repo separado. Default propuesto: **mismo monorepo, paquete `cloud` opcional**, no bloquea operación local.
+Brand LBC default: verde `#008838`, gris `#989898`, blanco, negro (`docs/BRAND.md`). Configurable en admin.
 
 ---
 
-## 9. Modelo de datos (SQLite)
+## 9. Impresión ESC/POS
 
-Tablas v1 (nombres orientativos):
+### 9.1 58 mm = 32 columnas
 
-### `filas`
-`id`, `letra`, `nombre`, `preferencial`, `activa`, `orden`, `sede_id` NULL, timestamps
+- Fuente A ESC/POS en 58 mm: **32 caracteres/línea** (no 48).
+- Número con **doble alto + doble ancho** (`GS ! n`) → **16** caracteres útiles en esa línea.
+- Ticket: número grande, nombre de fila, fecha/hora, cuántos adelante, leyenda configurable (**máx 120** chars, wrap a ancho de columnas).
 
-### `boxes`
-`id`, `nombre`, `token`, `activo`, `sede_id` NULL, timestamps
+### 9.2 Interfaz dual (día uno)
 
-### `box_filas`
-`box_id`, `fila_id` (PK compuesta)
+```ts
+interface EscPosPrinter {
+  print(bytes: Uint8Array): Promise<void>;
+}
+// EscPosUsb  — /dev/usb/lp0 o libusb (integrada)
+// EscPosNetwork — TCP host:9100 (plan B)
+```
 
-### `contadores_dia`
-`fecha` (TEXT ISO date), `fila_id`, `ultimo` (INT) — PK (`fecha`,`fila_id`)
+Ancho de columnas **configurable: 32 | 48** (admin). Snapshots de test para ambos.
 
-### `turnos`
-`id`, `fila_id`, `numero` (INT), `numero_publico` (TEXT, ej. E-024),  
-`estado` (`esperando`|`llamado`|`atendido`|`ausente`),  
-`box_id` NULL, `impreso` BOOL, `derivado_desde_turno_id` NULL,  
-`emitido_en`, `llamado_en` NULL, `cerrado_en` NULL,  
-`sede_id` NULL
-
-Índices: `(fecha_dia, fila_id, estado, emitido_en)`, único parcial razonable por día+fila+numero.
-
-### `llamados`
-`id`, `turno_id`, `box_id`, `secuencia` (rellamados), `creado_en`  
-(para historial de sala y “volver a llamar”)
-
-### `config`
-clave/valor o fila única: `pin_admin_hash`, `leyenda_ticket`, `politica_prioridad`, `colores_json`, `logo_path`, `impresora_host`, `impresora_port`, `timezone`, …
-
-### `outbox`
-`id` (idempotency key), `tipo`, `payload_json`, `creado_en`, `enviado_en` NULL, `intentos`, `ultimo_error` NULL
-
-### `estadisticas` / vistas
-
-Preferencia: **calcular desde `turnos`/`llamados`** en queries; no tabla redundante salvo que medición lo pida.
-
-### Extensibilidad (sin UI)
-
-- `sede_id` nullable en filas/boxes/turnos.
-- Tabla `sala_slots` vacía o comentada en migración futura para publicidad — **no implementar lógica**.
+Timeout/falla: turno **igual se emite**, `impreso=false`, aviso discreto en turnero.
 
 ---
 
-## 10. API HTTP (borrador)
+## 10. Las cinco piezas
 
-Base: `/api`
+### 10.1 Turnero (`/turnero`) — localhost en el all-in-one
 
-### Turnos / turnero
-- `POST /api/turnos` `{ filaId }` → crea turno, encola impresión async/sync con timeout, responde turno + `impreso`.
-- `GET /api/filas` → filas activas + conteo esperando (turnero/llamador).
+- Toca trámite → emite → imprime → muestra número **3 s**.
+- Ajustes con PIN.
+- Único cliente que dispara impresión (vía API local del mismo host).
 
-### Llamador / box
+### 10.2 Llamador (`/llamador/:boxToken`) — **mobile first**
+
+Caso principal: personal en box de extracción con **celular en la mano**.
+
+- Conteos; llamar siguiente; rellamar; atendido; ausente; derivar (conserva número); resumen del día.
+- Token en URL; mismo token en header para botonera.
+
+### 10.3 Pantalla de sala (`/sala`) — cajita Android
+
+- Llamado actual grande + box; últimos 3; logo/colores.
+- Voz: fragmentos en disco servidos por el all-in-one; concatenación Web Audio; **sin TTS nube**; **sin `speechSynthesis`**.
+- **Service Worker** cachea audios para no re-descargarlos (wifi inestable).
+
+#### Trampa A — Autoplay de audio (resolver en diseño + deploy)
+
+Los navegadores bloquean audio sin gesto. En TV colgada nadie toca.
+
+**Solución documentada (v1):**
+
+1. Usar navegador/kiosco Android configurable que permita **autoplay de media con sonido** (política del WebView/app kiosco), **y**
+2. Pantalla de “Tozá para iniciar anuncios” **solo si** el runtime bloquea autoplay — un gesto único al arranque del turno de la mañana; tras eso la sesión mantiene el unlock de audio.
+3. DEPLOY.md lista la app kiosco concreta y el flag de autoplay.
+
+No depender de gesto por cada llamado.
+
+#### Trampa B — Reconexión y estado fresco
+
+WS se corta; la cajita reinicia; wifi parpadea.
+
+**Obligatorio:**
+
+- Reconexión con backoff.
+- Al (re)conectar: pedir **snapshot** del estado actual de sala (`GET` o mensaje WS `sala.sync`) y **reemplazar** UI — nunca quedarse con turno viejo.
+- Test automatizado de reconexión + resync.
+
+### 10.4 Panel (`/admin`)
+
+Filas, boxes, logo, colores, leyenda, política prioridad, **ancho impresión 32/48**, stats (atendidos por fila/box, espera media, atención media, picos/hora). PIN 6 dígitos. LAN siempre; WAN solo con túnel/enlace.
+
+### 10.5 Sync y backup
+
+- Outbox idempotente (`id` = idempotency key).
+- Nube nunca origina.
+- Backup **nocturno** SQLite cifrado fuera del lab.
+- Semana sin nube = lab no se entera.
+
+---
+
+## 11. Modelo de datos (SQLite WAL)
+
+Tablas orientativas: `filas`, `boxes`, `box_filas`, `contadores_dia`, `turnos`, `llamados`, `config` (incluye `printer_columns` 32|48, `printer_backend` usb|network, host/path), `outbox`.  
+`sede_id` nullable. Sin lógica de publicidad.
+
+---
+
+## 12. API (borrador)
+
+- `POST /api/turnos` `{ filaId }` → 201 + `impreso` bool (falla de print ≠ 5xx del turno)
+- `GET /api/filas`
 - `GET /api/boxes/by-token/:token`
-- `GET /api/boxes/:boxId/estado` — conteos + turno actual si hay
-- `POST /api/boxes/:boxId/llamar-siguiente` — **también botonera v2**  
-  Auth: `Authorization: Bearer <boxToken>` o header `X-Box-Token`  
-  Efecto idéntico al botón “llamar siguiente”.
-- `POST /api/boxes/:boxId/volver-a-llamar`
-- `POST /api/boxes/:boxId/atendido`
-- `POST /api/boxes/:boxId/ausente`
-- `POST /api/boxes/:boxId/derivar` `{ filaIdDestino }`
-- `GET /api/boxes/:boxId/resumen-dia`
-
-### Sala
-- `GET /api/sala/estado` — actual + últimos 3
-- WebSocket `/ws` — eventos: `llamado`, `estado`, `config` (subconjunto)
-
-### Admin
-- CRUD filas, boxes, config, upload logo
-- `GET /api/admin/estadisticas?desde=&hasta=`
-
-### Sync (interno / cloud)
-- Cliente local consume outbox; no expuesto de forma abierta sin auth.
-
-Errores: JSON `{ error: { code, message } }`. Timeouts de impresora no fallan el `POST /api/turnos` con 5xx por impresión: 201 con `impreso:false`.
+- `POST /api/boxes/:boxId/llamar-siguiente` — **botonera v2**; `Authorization: Bearer` / `X-Box-Token`
+- `POST .../volver-a-llamar` | `atendido` | `ausente` | `derivar`
+- `GET .../resumen-dia`
+- `GET /api/sala/estado` + WS `/ws` (`turno.llamado`, `sala.snapshot`, …)
+- Admin CRUD + stats
 
 ---
 
-## 11. Impresión ESC/POS
+## 13. Audio
 
-- Conexión: TCP `impresora_host:9100`.
-- Timeout corto configurable (ej. 2–3 s).
-- Payload determinista para un ticket dado → **snapshot de test**.
-- Contenido: encabezado/lab, fila, número grande, fecha/hora, “N adelante”, leyenda, corte.
-
-Si falla socket: log + `turnos.impreso = 0` + evento outbox opcional `ticket_no_impreso`.
+`buildAudioSequence("E-024", box)` → lista ordenada de paths. Test: fragmentos correctos y **en orden**.  
+SW precache de `/media/voz/*`.
 
 ---
 
-## 12. Audio de sala
-
-Fragmentos en `media/voz/` (nombres estables):
-
-- Letras: `E.wav`, `R.wav`, …
-- Dígitos: `0.wav` … `9.wav`
-- Palabras: `box.wav`, quizás `turno.wav` / silencio corto
-
-Función pura: `buildAudioSequence("E-024", boxNumero|boxNombre)` → lista ordenada de paths.  
-Test: `"E-024", box 2` → fragmentos exactos esperados (ej. `E`, `0`, `2`, `4`, `box`, `2` — definir convención en implementación y fijarla en el test).
-
-Reproducción: Web Audio, encadenar buffers; cola si llega otro llamado.
-
----
-
-## 13. WebSocket
-
-Eventos mínimos hacia llamador y sala:
-
-- `turno.llamado` `{ numeroPublico, boxNombre, filaNombre, at }`
-- `filas.conteo` (opcional, para llamador)
-- `sala.snapshot`
-
-Cliente sala: backoff de reconexión; al reconectar pide snapshot.
-
----
-
-## 14. Tests obligatorios (antes / junto a implementación TDD)
-
-Orden de ataque: **estos primero**, red-green uno a uno.
+## 14. Tests gate (primero / TDD)
 
 | # | Comportamiento |
 |---|----------------|
-| 1 | Numeración por fila resetea a las 00:00 y no saltea números |
-| 2 | Dos llamadas simultáneas desde dos boxes no entregan el mismo turno |
-| 3 | Con preferencial esperando, el siguiente es ese aunque haya llegado después |
-| 4 | Derivar conserva el número original del paciente |
-| 5 | Payload ESC/POS del ticket = snapshot exacto |
-| 6 | Evento reenviado al outbox no se duplica en la nube (idempotencia) |
-| 7 | Timeout de impresora: turno igual emitido y `impreso=false` |
-| 8 | Pantalla de sala reconecta sola al WebSocket tras corte |
-| 9 | Secuencia de audio de `E-024, box 2` arma fragmentos correctos |
-| 10 | `POST /api/boxes/:boxId/llamar-siguiente` con token hace lo mismo que el llamador (botonera) |
+| 1 | Numeración resetea 00:00; no saltea |
+| 2 | Dos llamadas concurrentes ≠ mismo turno |
+| 3 | Preferencial gana aunque llegó después |
+| 4 | Derivar conserva número original |
+| 5 | ESC/POS ticket **32** cols = snapshot (número doble alto/ancho) |
+| 6 | Mismo ticket **48** cols = snapshot (config de ancho) |
+| 7 | Impresora caída → turno emitido, `impreso=false` |
+| 8 | Outbox reenviado no duplica en nube |
+| 9 | Sala reconecta y **re-sincroniza** estado |
+| 10 | Audio `E-024, box 2` fragmentos correctos y orden |
+| 11 | `POST .../llamar-siguiente` con token = mismo efecto que llamador |
 
-Framework: Vitest para dominio/API; Playwright para sala WS reconnection y humo de UIs críticas.
-
-**No testeable de forma unitaria pura (declarar):**
-- Hardware real de impresora y HDMI: se mockea socket y se valida payload; prueba manual en lab documentada en DEPLOY.
-- Autologin/kiosco Chromium: smoke manual / script de integración en máquina real.
+**Declarar no unit-testeable al 100%:** corte físico de papel, táctil real, autoplay en TV concreta → `HARDWARE-CHECK` + smoke en lab + flags en DEPLOY.
 
 ---
 
-## 15. Estructura de repo propuesta
+## 15. Orden de construcción
 
-```
-turnos/
-  CLAUDE.md                 # tras aprobación de spec
-  docs/
-    SPEC.md                 # este archivo
-    DEPLOY.md               # systemd, kiosco, IP fija, update remoto
-  src/
-    server/                 # Fastify, ws, sqlite, dominio, impresión, outbox
-    shared/                 # tipos, buildAudioSequence, etc.
-  web/
-    turnero/
-    llamador/
-    sala/
-    admin/
-  media/voz/                # audios (placeholders + guión de grabación)
-  tests/
-```
+| # | Entrega |
+|---|---------|
+| 0 | `HARDWARE-CHECK.md` + validación live USB — **sin código de producto** |
+| 1 | Núcleo: datos, numeración, prioridad, derivación — tests, sin UI |
+| 2 | Impresión + layout 32/48 + snapshots + backends USB/Network |
+| 3 | Turnero |
+| 4 | Llamador mobile first |
+| 5 | Sala + voz + autoplay + reconexión/resync |
+| 6 | Panel + estadísticas |
+| 7 | Outbox, sync, backup nocturno |
+| 8 | Kiosco + `DEPLOY.md` |
 
-Monorepo simple con workspaces npm o un `package.json` raíz. Preferencia: **un package.json** al inicio (menos capas); split solo si duele.
+Cada etapa = rama (worktree) ≠ `main`. TDD.
 
 ---
 
-## 16. Despliegue (detalle en `docs/DEPLOY.md` — se escribe en etapa deploy, contrato aquí)
+## 16. Despliegue (contrato → `docs/DEPLOY.md` en etapa 8)
 
-Contrato que DEPLOY.md debe cubrir:
-
-1. **systemd** unit del proceso Node, `Restart=always`.
-2. **Chromium kiosk**: una ventana por salida de video (turnero display1, sala display2); autologin; start al boot; watchdog si cierra/cuelga; bloquear salida a escritorio.
-3. **IP fija** mini PC + impresora.
-4. **Update remoto** cuando hay internet (git pull / artifact + restart service; documentar).
-5. Backup cron alineado con job in-process o timer systemd.
-
-Sin Docker en la mini PC de producción.
+- Ubuntu LTS o Debian en el P156; IP fija DHCP reservation; sin wifi en el POS.
+- systemd Node `Restart=always` + healthcheck.
+- Chromium kiosk → `http://127.0.0.1:<port>/turnero`; autologin; watchdog; sin salida a escritorio; sin suspensión ni apagado de pantalla.
+- Cajita Android: kiosco, URL fija del all-in-one, autostart con la TV, **autoplay audio on**.
+- Update remoto solo con internet.
 
 ---
 
-## 17. Seguridad (v1 pragmática)
+## 17. Seguridad (v1)
 
-- LAN confiable del laboratorio.
-- Tokens de box largos y no adivinables.
-- PIN admin hasheado (scrypt/argon2).
-- Panel admin no expuesto a internet sin túnel autenticado (Cloudflare Tunnel / WireGuard — documentar, no inventar producto).
-- Nube: HTTPS + auth de dispositivo (HMAC o token de sitio).
-
-Datos personales: v1 **no** guarda DNI/nombre de paciente (solo número de turno). Menos superficie Ley 25.326.
+LAN confiable; tokens de box largos; PIN admin hasheado; nube HTTPS + auth dispositivo.  
+v1 no guarda DNI/nombre de paciente.
 
 ---
 
-## 18. Plan de etapas (post-aprobación)
+## 18. Decisiones cerradas (mantener)
 
-Cada etapa = rama + PR. No trabajar en `main`.
+1. Nube opcional en monorepo.
+2. Admin PIN 6 dígitos.
+3. Un front Vite, 4 entrypoints.
+4. ESC/POS a mano + snapshots.
+5. TZ `America/Argentina/Cordoba`.
+6. Brand default LBC (`#008838`, `#989898`, blanco, negro).
 
-| Etapa | Entrega | Tests gate |
-|-------|---------|------------|
-| E0 | SPEC aprobada, CLAUDE.md, scaffold repo, Vitest verde vacío | — |
-| E1 | Dominio: filas, numeración, prioridad, concurrencia, derivar | tests 1–4 |
-| E2 | Impresión ESC/POS + timeout | tests 5, 7 |
-| E3 | API Fastify + WS + endpoint botonera | test 10 + API |
-| E4 | Outbox idempotente (+ cliente nube mínimo/mock) | test 6 |
-| E5 | Audio sequence + UI sala + reconexión WS | tests 8–9 |
-| E6 | UI turnero + llamador | Playwright humo |
-| E7 | UI admin + estadísticas | Vitest queries + humo |
-| E8 | DEPLOY.md + unidades systemd + scripts kiosk | revisión humana en lab |
+## 19. Decisiones v2 hardware (cerradas 2026-12-02)
 
-TDD en cada etapa: test que falla → código mínimo → verde → refactor.
-
----
-
-## 19. Decisiones cerradas (2026-12-01)
-
-1. **Nube:** monorepo, paquete opcional `src/cloud` (o `apps/cloud`). El laboratorio no depende de que esté deployado.
-2. **Auth admin:** PIN de 6 dígitos, almacenado hasheado (scrypt o argon2).
-3. **Front:** un front Vite con **4 entrypoints** (turnero, llamador, sala, admin), chunks compartidos; Fastify sirve los estáticos.
-4. **ESC/POS:** bytes a mano en módulo propio + snapshot de test. Sin `node-thermal-printer` salvo que duela después.
-5. **Timezone default:** `America/Argentina/Cordoba`.
+1. **SO del P156:** Ubuntu 24.04 LTS.
+2. **Backend print default:** USB integrado (`EscPosUsb`); Network `:9100` solo si el check falla o como fallback configurado.
+3. **App kiosco Android sala:** se elige tras prueba real (debe permitir autoplay); queda anotada en HARDWARE-CHECK bitácora / DEPLOY.
 
 ---
 
 ## 20. Criterios de aceptación v1
 
-- [ ] Sin cable WAN: turnero, impresión LAN, llamador, sala+voz y admin LAN funcionan.
-- [ ] Corte de impresora no impide emitir turno.
-- [ ] Preferencial gana según política.
-- [ ] Sin números duplicados bajo llamadas concurrentes.
-- [ ] Derivar conserva número.
-- [ ] Outbox idempotente.
-- [ ] Sala anuncia con fragmentos locales y reconecta WS.
-- [ ] Endpoint botonera listo y testeado.
-- [ ] Documentación DEPLOY suficiente para dejar la mini PC autónoma al encender.
+- [ ] Sin WAN: turnero+print USB (o network fallback), llamador, sala+voz, admin LAN OK
+- [ ] Fallo impresora no bloquea emisión
+- [ ] Preferencial, no duplicados, derivar OK
+- [ ] Tickets 32 y 48 cols correctos
+- [ ] Sala resync tras corte; autoplay resuelto según §10.3
+- [ ] Outbox idempotente; endpoint botonera testeado
+- [ ] HARDWARE-CHECK ejecutado y documentado resultado
+- [ ] DEPLOY deja P156 + cajita autónomos al encender
 
 ---
 
-## 21. Qué no se toca (anticipado para CLAUDE.md)
-
-- No agregar Docker/K8s/Redis/Postgres en prod lab.
-- No TTS cloud ni CDNs.
-- No features de la lista “fuera de alcance”.
-- No originar turnos desde la nube.
-
----
-
-**SPEC aprobada. Siguiente: plan de ejecución + E0 (CLAUDE.md, scaffold, Vitest).**
+**SPEC v2 aprobada.** Siguiente: ejecutar `docs/HARDWARE-CHECK.md` en el P156 (live USB). Sin más código de producto hasta bitácora con decisión “seguir”.

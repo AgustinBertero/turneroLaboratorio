@@ -1,38 +1,26 @@
 # turnos — Laboratorio Bioquímico Central
 
-Sistema de gestión de turnos offline-first (Bertium). Spec: `docs/SPEC.md`. Brand: `docs/BRAND.md`.
+Sistema de gestión de turnos offline-first (Bertium).  
+Servidor + turnero en **VYSE P156**; sala = cliente Android en la TV.
 
-## Requisitos
+## Docs
 
-- Node.js 22+
+- `docs/SPEC.md` — spec v2 (aprobar antes de más código)
+- `docs/HARDWARE-CHECK.md` — validación live USB del P156 (30 días devolución)
+- `docs/BRAND.md` — colores LBC
+- `docs/PLAN.md` — orden de etapas
+- `CLAUDE.md` — cómo correr / qué no tocar
 
-## Desarrollo
+## Dev (local)
 
 ```bash
 npm install
 npm test
-npm run dev   # placeholder hasta E3
 ```
 
-## Git / GitHub
+Git solo local por ahora (sin `origin`). Push a GitHub más adelante.
 
-Repo local ya inicializado. Para publicar después:
+## Estado
 
-```bash
-# desde el worktree principal ~/dev/turnos (o este worktree)
-git remote add origin git@github.com:<org-o-user>/turnos.git
-git push -u origin main
-```
-
-No hay `origin` todavía a propósito. Crear el repo vacío en GitHub cuando quieras y avisar para el primer push.
-
-## Branding LBC
-
-| Color | Hex |
-|-------|-----|
-| Verde | `#008838` |
-| Gris | `#989898` |
-| Blanco | `#FFFFFF` |
-| Negro | `#000000` |
-
-Logo: `media/brand/logo-lbc.png`
+Scaffold E0 (brand + Vitest) en `main`.  
+Spec v2 **aprobada**. Parar código de dominio hasta completar `docs/HARDWARE-CHECK.md` en el P156.

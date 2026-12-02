@@ -1,69 +1,21 @@
-# Plan de ejecución — turnos v1
+# Plan de ejecución — turnos v1 (spec v2 hardware)
 
-Base: `docs/SPEC.md` aprobada 2026-12-01.
+Base: `docs/SPEC.md` (aprobada v2) + `docs/HARDWARE-CHECK.md`.
 
-Cada etapa = `wt new <slug>` + rama + PR. TDD. `gate 0` al cerrar etapa.
+**Stop gate:** correr HARDWARE-CHECK en P156 → recién etapa 1.
 
-## E0 — Scaffold
+Cada etapa = `wt new <slug>` + rama ≠ `main`. TDD. Sin afirmar verde sin salida de tests.
 
-**Archivos:** `package.json`, `tsconfig*`, Vitest, estructura `src/server`, `src/shared`, `web/` (4 entrypoints vacíos), `.env.example`, `gate` si aplica.
+| # | Etapa | Hecho cuando |
+|---|--------|--------------|
+| 0 | Hardware check | Bitácora en HARDWARE-CHECK completa; decisión seguir/devolver |
+| 1 | Núcleo dominio | Tests 1–4 verdes (numeración, concurrencia, preferencial, derivar) |
+| 2 | Impresión | Tests 5–7 (snap 32, snap 48, timeout → no impreso); `EscPosUsb` + `EscPosNetwork` |
+| 3 | Turnero | UI localhost liviana; PIN; emite+print |
+| 4 | Llamador | Mobile first; flujo box + test botonera (11) |
+| 5 | Sala | Voz + SW cache; autoplay doc/implementado; test 9–10 |
+| 6 | Admin + stats | PIN, CRUD, ancho 32/48, stats |
+| 7 | Outbox + backup | Test 8; backup nocturno cifrado |
+| 8 | Deploy | `DEPLOY.md`; systemd; kiosk P156; kiosk Android |
 
-**Test:** suite Vitest corre y pasa (smoke `expect(true)` o health del harness).
-
-**Hecho cuando:** `npm test` verde; `CLAUDE.md` + SPEC en repo; sin lógica de dominio.
-
-## E1 — Dominio turnos
-
-**Archivos:** sqlite schema, `filas`, numeración, prioridad, llamar siguiente, derivar, clock inyectable.
-
-**Tests (fallan primero):** SPEC §14 ítems 1–4.
-
-**Hecho cuando:** esos 4 verdes; sin HTTP aún (o API mínima solo si el test lo pide).
-
-## E2 — ESC/POS
-
-**Archivos:** `src/server/print/escpos.ts`, printer TCP con timeout.
-
-**Tests:** §14 ítems 5 y 7.
-
-## E3 — HTTP + WS + botonera
-
-**Archivos:** Fastify routes, WS hub, auth token box.
-
-**Tests:** §14 ítem 10 + tests API de flujo llamar/atender.
-
-## E4 — Outbox
-
-**Archivos:** tabla outbox, flush idempotente, `CloudClient` mock + stub `src/cloud`.
-
-**Tests:** §14 ítem 6.
-
-## E5 — Sala voz + WS client
-
-**Archivos:** `buildAudioSequence`, UI `/sala`, reconexión WS.
-
-**Tests:** §14 ítems 8–9.
-
-## E6 — Turnero + llamador UI
-
-**Archivos:** entrypoints turnero/llamador; PIN ajustes turnero.
-
-**Tests:** Playwright humo emisión + llamar.
-
-## E7 — Admin + stats
-
-**Archivos:** admin PIN, CRUD, estadísticas.
-
-**Tests:** queries stats + humo login PIN.
-
-## E8 — Deploy lab
-
-**Archivos:** `docs/DEPLOY.md`, units systemd, scripts kiosk/watchdog.
-
-**Hecho cuando:** revisión humana en mini PC real.
-
-## Orden de merge
-
-E0–E7: docs/tests/UI sin dinero → gate verde, merge según política repo.  
-Auth (PIN), datos operación, sync: merge humano.  
-E8/infra: merge humano. Sin deploy prod sin confirmación.
+**Nota:** scaffold E0 previo (brand LBC, Vitest) queda; dominio E1 en pausa hasta aprobación v2 + check HW.

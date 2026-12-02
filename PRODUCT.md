@@ -8,62 +8,59 @@ web
 
 ## Stack
 
-Delegated and confirmed in `docs/SPEC.md` (2026-12-01): Node 22 + TypeScript, Fastify, `ws`, `better-sqlite3`, Vite + React (4 entrypoints), ESC/POS TCP :9100 a mano, Vitest + Playwright. Un solo proceso Node en la mini PC; sin Docker en producción del laboratorio.
+Confirmado: Node 22 + TypeScript, Fastify, `ws`, `better-sqlite3` WAL, Vite + React (4 entrypoints), ESC/POS a mano (`EscPosUsb` + `EscPosNetwork`), Vitest + Playwright. Un proceso en el all-in-one. Sin Docker en prod del lab.
 
 ## Users
 
-- **Paciente / acompañante** en recepción del laboratorio: saca turno en tótem táctil (a menudo adultos mayores; botones grandes, legibles a ~1 m).
-- **Personal de box / mostrador**: llama, rellama, marca atendido/ausente, deriva; usa celular, notebook o PC en la LAN.
-- **Administración del laboratorio**: configura filas, boxes, marca, leyenda, prioridad; mira estadísticas.
-- **Sala de espera**: solo mira/escucha la TV (monitor tonto + voz).
+- **Paciente / acompañante** en recepción: saca turno en el VYSE P156 táctil (adultos mayores; botones enormes).
+- **Personal de box:** principalmente **celular** en extracción; PCs en secretaría.
+- **Administración:** configura filas/boxes/marca/impresión/stats.
+- **Sala de espera:** mira/escucha la TV (cliente Android); no interactúa.
 
 ## Product Purpose
 
-Sistema de gestión de turnos para un laboratorio de análisis bioquímicos en Santiago del Estero. El paciente saca número, espera sentado y es llamado a un box con aviso visual y sonoro. Éxito: filas ordenadas sin “¿quién sigue?”, operación continua aunque no haya internet.
+Turnos para laboratorio bioquímico en Santiago del Estero. Número en ticket 58 mm, espera sentado, llamado visual + voz en TV. Éxito: sin filas de pie ni “¿quién sigue?”, y operación OK sin internet.
 
 ## Positioning
 
-La mini PC del laboratorio es la **única fuente de verdad**. Offline no es degradado: es el diseño. Voz con audios pregrabados locales (sin TTS nube). Nube = réplica/backup de solo lectura. Boxes ilimitados por navegador.
+El all-in-one de recepción es la **única fuente de verdad**. Offline = diseño, no fallback. Sala y voz viven en cliente de red (no hay cable HDMI largo). Voz = audios locales + Web Audio. Nube = réplica/backup de solo lectura.
 
 ## Operating Context
 
-- Hardware objetivo: mini PC N100 (2 salidas video), táctil 15" (turnero), Smart TV 43" HDMI (sala), impresora Xprinter XP-V320N Ethernet :9100, llamadores en LAN.
-- Cuatro filas semilla (configurables): Extracción (E), Entrega (R), Preferencial (P), Consultas (C).
-- Desarrollo y prueba sin hardware físico vía mocks (impresora TCP, 2 ventanas browser).
-- Presupuesto comercial Bertium → Javier Ibañez (PDF 30/11/2026). Relación con Laboratorio Bioquímico Central: no confirmada.
+- Hardware: VYSE P156 (i5 Sandy Bridge, 8 GB, táctil 15,6", impresora USB 58 mm, sin parlantes, LAN cableada).
+- Sala: TV 43" + cajita Android por wifi; >15 m del tótem, sin cable de video.
+- Brand LBC: https://laboratoriobioquimicocentral.com/ — verde `#008838`, gris `#989898`, blanco, negro.
+- Validación previa: `docs/HARDWARE-CHECK.md` (30 días devolución).
+- Presupuesto Bertium → Javier Ibañez (PDF); desarrollo en `~/dev/turnos`.
 
 ## Capabilities and Constraints
 
-**Incluye (v1):** turnero + ticket; llamador; pantalla sala + voz; panel admin + stats; prioridad preferencial configurable; derivar conservando número; outbox idempotente; backup cifrado diario; endpoint botonera `POST /api/boxes/:boxId/llamar-siguiente`.
+**Incluye v1:** turnero localhost; ticket 32 cols (48 configurable); llamador mobile first; sala+voz+SW+resync; admin; outbox; backup nocturno; endpoint botonera.
 
-**No incluye (v1):** publicidad/noticias en sala, WhatsApp, multi-sede operativa, app nativa, QR/DNI, turnos online, botonera ESP32 física (solo API).
+**No v1:** publicidad, WhatsApp, multi-sede operativa, app nativa, QR/DNI, turnos online, ESP32 físico.
 
-**Constraints:** cero CDN; assets locales; timezone `America/Argentina/Cordoba`; admin PIN 6 dígitos; datos de paciente = solo número de turno (sin DNI/nombre en v1).
+**Constraints:** HD 3000 → UI plana sin blur/WebGL/animaciones pesadas; solo el turnero imprime; autoplay audio resuelto en cajita; SQLite WAL.
 
 ## Brand Commitments
 
-- Cliente / marca UI: **Laboratorio Bioquímico Central (LBC)** — https://laboratoriobioquimicocentral.com/
-- Colores de logo (binding): verde `#008838`, gris `#989898`, blanco `#FFFFFF`, negro `#000000`.
-- Logo: `media/brand/logo-lbc.png` (hexágonos LBC + DNA + microscopio).
-- Producto Bertium; panel permite override futuro de logo/colores, default = LBC.
-- Voz: tono claro, siempre igual (fragmentos fijos).
-- Microcopy realista en español argentino; sin marketing vacío.
+- LBC binding colors + logo `media/brand/logo-lbc.png`.
+- Admin puede override logo/colores; default LBC.
+- Español argentino; sin marketing vacío.
 
 ## Evidence on Hand
 
-- `docs/SPEC.md` (aprobada), `docs/PLAN.md`, `docs/BRAND.md`, `CLAUDE.md`
-- Presupuesto: `~/Descargas/Presupuesto_Turnero_Laboratorio_Javier_Ibanez_Bertium.pdf`
-- Vault: `03-Clientes-Proyectos/Turnero-producto.md`, `Laboratorio-Bioquimico-Central.md`
-- Logo LBC en repo. **Ausente aún:** grabaciones de voz, fotos del local, SVG logo claro.
+- `docs/SPEC.md` v2, `docs/HARDWARE-CHECK.md`, `docs/BRAND.md`, `docs/PLAN.md`
+- Presupuesto PDF en Descargas; vault `Turnero-producto.md`
+- **Ausente:** resultado del HARDWARE-CHECK real, grabaciones de voz, app kiosco Android elegida
 
 ## Product Principles
 
 1. Sin internet el laboratorio no se entera.
-2. Lo más simple que cumpla el presupuesto; sin capas no pedidas.
-3. Preferencial y numeración correctas importan más que ornamentación.
-4. Turnero y sala pensados para lectura a distancia y adultos mayores.
-5. Cada comportamiento crítico del dominio lleva test automatizado (TDD).
+2. Hardware manda: USB 58 mm, sala por red, UI liviana.
+3. Preferencial y numeración correctas > ornamentación.
+4. Mobile first en llamador.
+5. TDD en comportamientos críticos.
 
 ## Accessibility & Inclusion
 
-Turnero: botones grandes, alto contraste, legible a ~1 m; fila preferencial para embarazadas, personas mayores y con discapacidad. Sala: número y box muy grandes + anuncio por voz. WCAG formal no pactado; no degradar legibilidad por estética.
+Turnero alto contraste, botones a ~1 m; fila preferencial; sala número/box grandes + voz.

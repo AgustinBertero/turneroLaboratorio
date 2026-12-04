@@ -40,28 +40,29 @@ describe("Flujo Javier: letras compartidas + apellido + extracción", () => {
     }
   });
 
-  it("PAMI e IOSE comparten contador letra A", () => {
+  it("grupo A es una sola opcion en turnero y numera A-001…", () => {
     const filas = service.listFilasActivas({ soloTurnero: true });
-    const pami = filas.find((f) => f.nombre === "PAMI")!;
-    const iose = filas.find((f) => f.nombre === "IOSE")!;
-    const a = service.emitir(pami.id);
-    const b = service.emitir(iose.id);
+    const grupoA = filas.find((f) => f.letra === "A")!;
+    expect(filas.filter((f) => f.letra === "A")).toHaveLength(1);
+    expect(grupoA.nombre).toContain("PAMI");
+    const a = service.emitir(grupoA.id);
+    const b = service.emitir(grupoA.id);
     expect(a.numeroPublico).toBe("A-001");
     expect(b.numeroPublico).toBe("A-002");
   });
 
-  it("turnero no lista Extracción (X)", () => {
+  it("turnero no lista Extracción (X) y tiene 4 opciones", () => {
     const turnero = service.listFilasActivas({ soloTurnero: true });
     expect(turnero.some((f) => f.letra === "X")).toBe(false);
-    expect(turnero.map((f) => f.nombre)).toContain("PAMI");
-    expect(turnero).toHaveLength(7);
+    expect(turnero).toHaveLength(4);
+    expect(turnero.map((f) => f.letra).sort()).toEqual(["A", "B", "C", "D"]);
   });
 
   it("asigna apellido, envía a extracción y llama en box concreto", () => {
-    const pami = service
+    const grupoA = service
       .listFilasActivas({ soloTurnero: true })
-      .find((f) => f.nombre === "PAMI")!;
-    const turno = service.emitir(pami.id);
+      .find((f) => f.letra === "A")!;
+    const turno = service.emitir(grupoA.id);
     const sec = service.getBoxByToken("demo-sec-1")!;
     const llamado = service.llamarSiguiente(sec.id);
     expect(llamado?.id).toBe(turno.id);

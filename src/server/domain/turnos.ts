@@ -173,22 +173,24 @@ export class TurnosService {
       orden: number;
       visibleTurnero?: boolean;
     }> = [
-      { letra: "A", nombre: "PAMI", preferencial: false, orden: 0 },
-      { letra: "A", nombre: "IOSE", preferencial: false, orden: 1 },
-      { letra: "A", nombre: "Nobis", preferencial: false, orden: 2 },
-      { letra: "A", nombre: "Municipalidad", preferencial: false, orden: 3 },
+      {
+        letra: "A",
+        nombre: "PAMI / IOSE / Nobis / Municipalidad",
+        preferencial: false,
+        orden: 0,
+      },
       {
         letra: "B",
         nombre: "Otras obras sociales (OSDE, Swiss, Sancor, etc.)",
         preferencial: false,
-        orden: 4,
+        orden: 1,
       },
-      { letra: "C", nombre: "Particulares", preferencial: false, orden: 5 },
+      { letra: "C", nombre: "Particulares", preferencial: false, orden: 2 },
       {
         letra: "D",
         nombre: "Consultas y retiros de resultados",
         preferencial: false,
-        orden: 6,
+        orden: 3,
       },
       {
         letra: "X",

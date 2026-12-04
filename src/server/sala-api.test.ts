@@ -29,7 +29,7 @@ describe("API sala + WS", () => {
     const db = openDatabase(dbPath);
     const svc = new TurnosService(db, { now: () => new Date() });
     const filas = svc.listFilasActivas({ soloTurnero: true });
-    const pami = filas.find((f) => f.nombre === "PAMI")!.id;
+    const pami = filas.find((f) => f.letra === "A")!.id;
     token = "tok-sala";
     boxId = svc.createBox({
       nombre: "Box 2",

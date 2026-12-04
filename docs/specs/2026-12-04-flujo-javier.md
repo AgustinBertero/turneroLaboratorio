@@ -4,8 +4,8 @@
 Turnero con P/E/R/C no refleja el lab: 4 grupos de obras, secretaría y después extracción con mismo número y apellido.
 
 ## Resultado
-1. Turnero: PAMI, IOSE, Nobis, Municipalidad, Otras OS, Particulares, Consultas/retiros.
-2. Letras: A (familia PAMI), B (otras OS), C (particulares), D (consultas/retiros). Contador **por letra**.
+1. Turnero (4 botones): **PAMI / IOSE / Nobis / Municipalidad** (juntos), Otras OS, Particulares, Consultas/retiros.
+2. Letras: A (grupo PAMI…), B (otras OS), C (particulares), D (consultas/retiros). Contador **por letra**.
 3. 7 boxes: Secretaría 1–4 + Extracción 1–3 (tokens demo).
 4. Tras ingreso: asignar apellido; enviar a cola extracción (mismo `numero_publico`); llamar en box de extracción elegido.
 5. Sala muestra número + apellido + box.

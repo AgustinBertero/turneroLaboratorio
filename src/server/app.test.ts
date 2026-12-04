@@ -49,23 +49,16 @@ describe("HTTP API turnero", () => {
     const res = await app.inject({ method: "GET", url: "/api/filas" });
     expect(res.statusCode).toBe(200);
     const body = res.json() as { filas: Array<{ letra: string; nombre: string }> };
-    expect(body.filas.map((f) => f.letra).sort()).toEqual([
-      "A",
-      "A",
-      "A",
-      "A",
-      "B",
-      "C",
-      "D",
-    ]);
-    expect(body.filas.map((f) => f.nombre)).toContain("PAMI");
+    expect(body.filas.map((f) => f.letra).sort()).toEqual(["A", "B", "C", "D"]);
+    expect(body.filas).toHaveLength(4);
+    expect(body.filas.some((f) => f.nombre.includes("PAMI"))).toBe(true);
   });
 
   it("POST /api/turnos emite turno e imprime", async () => {
     const filas = (
       await app.inject({ method: "GET", url: "/api/filas" })
     ).json() as { filas: Array<{ id: string; letra: string; nombre: string }> };
-    const fila = filas.filas.find((f) => f.nombre === "PAMI")!;
+    const fila = filas.filas.find((f) => f.letra === "A")!;
 
     const res = await app.inject({
       method: "POST",
@@ -94,7 +87,7 @@ describe("HTTP API turnero", () => {
     const filas = (
       await app.inject({ method: "GET", url: "/api/filas" })
     ).json() as { filas: Array<{ id: string; letra: string; nombre: string }> };
-    const fila = filas.filas.find((f) => f.nombre === "PAMI")!;
+    const fila = filas.filas.find((f) => f.letra === "A")!;
 
     const res = await app.inject({
       method: "POST",

@@ -33,7 +33,7 @@ describe("API llamador / box", () => {
     const db = openDatabase(dbPath);
     const svc = new TurnosService(db, { now: () => new Date() });
     const filas = svc.listFilasActivas({ soloTurnero: true });
-    filaE = filas.find((f) => f.nombre === "PAMI")!.id;
+    filaE = filas.find((f) => f.letra === "A")!.id;
     filaR = filas.find((f) => f.nombre === "Particulares")!.id;
     boxToken = "token-box-extraccion-test";
     boxId = svc.createBox({

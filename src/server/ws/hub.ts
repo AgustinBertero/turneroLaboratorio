@@ -28,6 +28,7 @@ export class SalaHub {
 
   broadcastLlamado(payload: {
     numeroPublico: string;
+    apellido?: string | null;
     boxNombre: string;
   }) {
     this.broadcast({ type: "turno.llamado", ...payload });

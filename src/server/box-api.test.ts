@@ -32,9 +32,9 @@ describe("API llamador / box", () => {
     await app.close();
     const db = openDatabase(dbPath);
     const svc = new TurnosService(db, { now: () => new Date() });
-    const filas = svc.listFilasActivas();
-    filaE = filas.find((f) => f.letra === "E")!.id;
-    filaR = filas.find((f) => f.letra === "R")!.id;
+    const filas = svc.listFilasActivas({ soloTurnero: true });
+    filaE = filas.find((f) => f.nombre === "PAMI")!.id;
+    filaR = filas.find((f) => f.nombre === "Particulares")!.id;
     boxToken = "token-box-extraccion-test";
     boxId = svc.createBox({
       nombre: "Box 1",
@@ -80,7 +80,7 @@ describe("API llamador / box", () => {
     });
     expect(res.statusCode).toBe(200);
     const body = res.json() as { turno: { numeroPublico: string } | null };
-    expect(body.turno?.numeroPublico).toBe("E-001");
+    expect(body.turno?.numeroPublico).toBe("A-001");
   });
 
   it("POST llamar-siguiente sin token válido es 401 (botonera)", async () => {

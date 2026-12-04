@@ -49,26 +49,35 @@ describe("HTTP API turnero", () => {
     const res = await app.inject({ method: "GET", url: "/api/filas" });
     expect(res.statusCode).toBe(200);
     const body = res.json() as { filas: Array<{ letra: string; nombre: string }> };
-    expect(body.filas.map((f) => f.letra).sort()).toEqual(["C", "E", "P", "R"]);
+    expect(body.filas.map((f) => f.letra).sort()).toEqual([
+      "A",
+      "A",
+      "A",
+      "A",
+      "B",
+      "C",
+      "D",
+    ]);
+    expect(body.filas.map((f) => f.nombre)).toContain("PAMI");
   });
 
   it("POST /api/turnos emite turno e imprime", async () => {
     const filas = (
       await app.inject({ method: "GET", url: "/api/filas" })
-    ).json() as { filas: Array<{ id: string; letra: string }> };
-    const filaE = filas.filas.find((f) => f.letra === "E")!;
+    ).json() as { filas: Array<{ id: string; letra: string; nombre: string }> };
+    const fila = filas.filas.find((f) => f.nombre === "PAMI")!;
 
     const res = await app.inject({
       method: "POST",
       url: "/api/turnos",
-      payload: { filaId: filaE.id },
+      payload: { filaId: fila.id },
     });
     expect(res.statusCode).toBe(201);
     const body = res.json() as {
       turno: { numeroPublico: string; impreso: boolean };
       printError: string | null;
     };
-    expect(body.turno.numeroPublico).toBe("E-001");
+    expect(body.turno.numeroPublico).toBe("A-001");
     expect(body.turno.impreso).toBe(true);
     expect(body.printError).toBeNull();
   });
@@ -84,20 +93,20 @@ describe("HTTP API turnero", () => {
 
     const filas = (
       await app.inject({ method: "GET", url: "/api/filas" })
-    ).json() as { filas: Array<{ id: string; letra: string }> };
-    const filaE = filas.filas.find((f) => f.letra === "E")!;
+    ).json() as { filas: Array<{ id: string; letra: string; nombre: string }> };
+    const fila = filas.filas.find((f) => f.nombre === "PAMI")!;
 
     const res = await app.inject({
       method: "POST",
       url: "/api/turnos",
-      payload: { filaId: filaE.id },
+      payload: { filaId: fila.id },
     });
     expect(res.statusCode).toBe(201);
     const body = res.json() as {
       turno: { numeroPublico: string; impreso: boolean };
       printError: string | null;
     };
-    expect(body.turno.numeroPublico).toBe("E-001");
+    expect(body.turno.numeroPublico).toBe("A-001");
     expect(body.turno.impreso).toBe(false);
     expect(body.printError).toBeTruthy();
   });

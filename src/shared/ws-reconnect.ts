@@ -1,6 +1,14 @@
 export type SalaSnapshot = {
-  actual: { numeroPublico: string; boxNombre: string } | null;
-  recientes: Array<{ numeroPublico: string; boxNombre: string }>;
+  actual: {
+    numeroPublico: string;
+    apellido?: string | null;
+    boxNombre: string;
+  } | null;
+  recientes: Array<{
+    numeroPublico: string;
+    apellido?: string | null;
+    boxNombre: string;
+  }>;
 };
 
 export type SalaConnStatus = "connecting" | "live" | "retry";

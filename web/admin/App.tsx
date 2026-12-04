@@ -8,7 +8,18 @@ type Config = {
   brandGrey: string;
 };
 
-type Box = { id: string; nombre: string; token: string; filaIds: string[] };
+type Box = {
+  id: string;
+  nombre: string;
+  token: string;
+  tipo?: "secretaria" | "extraccion";
+  filaIds: string[];
+};
+type ExtTurno = {
+  id: string;
+  numeroPublico: string;
+  apellido: string | null;
+};
 type Fila = {
   id: string;
   letra: string;
@@ -42,6 +53,9 @@ export function App() {
   const [nuevoBox, setNuevoBox] = useState("");
   const [backups, setBackups] = useState<BackupRow[]>([]);
   const [backupBusy, setBackupBusy] = useState(false);
+  const [colaExt, setColaExt] = useState<ExtTurno[]>([]);
+  const [boxesExt, setBoxesExt] = useState<Box[]>([]);
+  const [despacho, setDespacho] = useState<Record<string, string>>({});
 
   const headers = useCallback(
     () => ({
@@ -54,25 +68,27 @@ export function App() {
   const load = useCallback(async () => {
     if (!pin) return;
     setError(null);
-    const [c, b, f, s, bk] = await Promise.all([
+    const [c, b, f, s, bk, ex] = await Promise.all([
       fetch("/api/admin/config", { headers: headers() }),
       fetch("/api/admin/boxes", { headers: headers() }),
       fetch("/api/filas"),
       fetch("/api/admin/stats", { headers: headers() }),
       fetch("/api/admin/backups", { headers: headers() }),
+      fetch("/api/admin/extraccion/cola", { headers: headers() }),
     ]);
     if (
       c.status === 401 ||
       b.status === 401 ||
       s.status === 401 ||
-      bk.status === 401
+      bk.status === 401 ||
+      ex.status === 401
     ) {
       sessionStorage.removeItem(PIN_KEY);
       setPin("");
       setError("PIN inválido");
       return;
     }
-    if (!c.ok || !b.ok || !f.ok || !s.ok || !bk.ok) {
+    if (!c.ok || !b.ok || !f.ok || !s.ok || !bk.ok || !ex.ok) {
       setError("No se pudo cargar el panel");
       return;
     }
@@ -81,6 +97,9 @@ export function App() {
     setFilas(((await f.json()) as { filas: Fila[] }).filas);
     setStats((await s.json()) as Stats);
     setBackups(((await bk.json()) as { backups: BackupRow[] }).backups);
+    const ext = (await ex.json()) as { turnos: ExtTurno[]; boxes: Box[] };
+    setColaExt(ext.turnos);
+    setBoxesExt(ext.boxes);
   }, [headers, pin]);
 
   useEffect(() => {
@@ -385,6 +404,7 @@ export function App() {
           <thead>
             <tr>
               <th>Nombre</th>
+              <th>Tipo</th>
               <th>URL llamador</th>
             </tr>
           </thead>
@@ -392,6 +412,7 @@ export function App() {
             {boxes.map((b) => (
               <tr key={b.id}>
                 <td>{b.nombre}</td>
+                <td>{b.tipo ?? "secretaria"}</td>
                 <td className="ad-mono">/llamador/{b.token}/</td>
               </tr>
             ))}
@@ -410,6 +431,79 @@ export function App() {
             Agregar box
           </button>
         </form>
+      </section>
+
+      <section className="ad-card">
+        <h2>Cola extracción</h2>
+        <p style={{ color: "var(--grey)", marginTop: 0 }}>
+          Pacientes ya ingresados. Elegí box de extracción y llamá (mismo número).
+        </p>
+        {colaExt.length === 0 ? (
+          <p style={{ color: "var(--grey)" }}>Nadie en espera de extracción.</p>
+        ) : (
+          <table className="ad-table">
+            <thead>
+              <tr>
+                <th>Número</th>
+                <th>Apellido</th>
+                <th>Box</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {colaExt.map((t) => (
+                <tr key={t.id}>
+                  <td className="ad-mono">{t.numeroPublico}</td>
+                  <td>{t.apellido ?? "—"}</td>
+                  <td>
+                    <select
+                      aria-label={`Box para ${t.numeroPublico}`}
+                      value={despacho[t.id] ?? boxesExt[0]?.id ?? ""}
+                      onChange={(e) =>
+                        setDespacho({ ...despacho, [t.id]: e.target.value })
+                      }
+                    >
+                      {boxesExt.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.nombre}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                  <td>
+                    <button
+                      type="button"
+                      className="ad-btn"
+                      onClick={() =>
+                        void (async () => {
+                          const boxId = despacho[t.id] ?? boxesExt[0]?.id;
+                          if (!boxId) return;
+                          setError(null);
+                          const res = await fetch(
+                            `/api/admin/turnos/${t.id}/llamar-en-box`,
+                            {
+                              method: "POST",
+                              headers: headers(),
+                              body: JSON.stringify({ boxId }),
+                            },
+                          );
+                          if (!res.ok) {
+                            setError("No se pudo llamar en ese box");
+                            return;
+                          }
+                          setOk(`Llamado ${t.numeroPublico}`);
+                          await load();
+                        })()
+                      }
+                    >
+                      Llamar
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
       </section>
 
       <section className="ad-card">

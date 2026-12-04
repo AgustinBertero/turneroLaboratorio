@@ -28,15 +28,15 @@ describe("API sala + WS", () => {
 
     const db = openDatabase(dbPath);
     const svc = new TurnosService(db, { now: () => new Date() });
-    const filas = svc.listFilasActivas();
-    const e = filas.find((f) => f.letra === "E")!.id;
+    const filas = svc.listFilasActivas({ soloTurnero: true });
+    const pami = filas.find((f) => f.nombre === "PAMI")!.id;
     token = "tok-sala";
     boxId = svc.createBox({
       nombre: "Box 2",
       filaIds: filas.map((f) => f.id),
       token,
     });
-    svc.emitir(e);
+    svc.emitir(pami);
     svc.close();
 
     app = await buildApp({
@@ -67,7 +67,7 @@ describe("API sala + WS", () => {
       actual: { numeroPublico: string; boxNombre: string } | null;
       recientes: Array<{ numeroPublico: string }>;
     };
-    expect(body.actual?.numeroPublico).toBe("E-001");
+    expect(body.actual?.numeroPublico).toBe("A-001");
     expect(body.actual?.boxNombre).toBe("Box 2");
   });
 });

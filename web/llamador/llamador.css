@@ -186,7 +186,8 @@
   gap: 0.5rem;
 }
 
-.ll-derive select {
+.ll-derive select,
+.ll-derive input {
   min-height: 2.75rem;
   font-size: 1rem;
   border-radius: var(--radius);
@@ -194,4 +195,12 @@
   padding: 0.5rem 0.65rem;
   background: var(--surface);
   color: var(--ink);
+  width: 100%;
+}
+
+.ll-derive label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.9rem;
 }

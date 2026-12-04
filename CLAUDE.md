@@ -31,14 +31,15 @@ npm test
 npm run build
 PRINTER_MODE=mock npm start
 # turnero  http://localhost:8787/turnero/
-# llamador http://localhost:8787/llamador/demo-box-1/
+# llamador http://localhost:8787/llamador/demo-sec-1/  (secretaría)
+#          http://localhost:8787/llamador/demo-ext-1/  (extracción)
 # sala     http://localhost:8787/sala/
 # admin    http://localhost:8787/admin/   PIN demo: 123456
 npm run dev                   # API watch
 npm run dev:web               # Vite + proxy /api
 ```
 
-Puerto default `8787`. `PRINTER_MODE=mock|usb|network`. Token demo: `demo-box-1`. PIN admin demo: `123456`. Ver `.env.example`.
+Puerto default `8787`. `PRINTER_MODE=mock|usb|network`. Tokens demo: `demo-sec-1..4`, `demo-ext-1..3` (`demo-box-1` = alias sec). PIN admin demo: `123456`. Ver `.env.example`.
 
 ## Cómo testear
 

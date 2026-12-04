@@ -104,6 +104,9 @@ export function App() {
         <div className="sala-numero">
           {snap.actual?.numeroPublico ?? "—"}
         </div>
+        {snap.actual?.apellido ? (
+          <div className="sala-apellido">{snap.actual.apellido}</div>
+        ) : null}
         <div className="sala-box">
           {snap.actual ? snap.actual.boxNombre : "Aguarde su llamado"}
         </div>
@@ -112,13 +115,15 @@ export function App() {
       <section className="sala-recientes" aria-label="Últimos llamados">
         {(snap.recientes.length
           ? snap.recientes
-          : [{ numeroPublico: "—", boxNombre: "" }]
+          : [{ numeroPublico: "—", boxNombre: "", apellido: null }]
         )
           .slice(0, 3)
           .map((r, i) => (
             <div className="sala-reciente" key={`${r.numeroPublico}-${i}`}>
               <div className="n">{r.numeroPublico}</div>
-              <div className="b">{r.boxNombre || " "}</div>
+              <div className="b">
+                {[r.apellido, r.boxNombre].filter(Boolean).join(" · ") || " "}
+              </div>
             </div>
           ))}
       </section>

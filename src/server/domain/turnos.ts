@@ -5,12 +5,14 @@ import { APP_DEFAULTS } from "../../shared/defaults.js";
 export type Clock = { now(): Date };
 
 export type TurnoEstado = "esperando" | "llamado" | "atendido" | "ausente";
+export type BoxTipo = "secretaria" | "extraccion";
 
 export type Turno = {
   id: string;
   filaId: string;
   numero: number;
   numeroPublico: string;
+  apellido: string | null;
   estado: TurnoEstado;
   boxId: string | null;
   impreso: boolean;
@@ -25,6 +27,22 @@ type FilaRow = {
   letra: string;
   preferencial: number;
 };
+
+type TurnoDbRow = {
+  id: string;
+  fila_id: string;
+  numero: number;
+  numero_publico: string;
+  apellido: string | null;
+  estado: TurnoEstado;
+  box_id: string | null;
+  impreso: number;
+  fecha_dia: string;
+  emitido_en: string;
+};
+
+const TURNO_COLS =
+  `id, fila_id, numero, numero_publico, apellido, estado, box_id, impreso, fecha_dia, emitido_en`;
 
 function padNumero(n: number): string {
   return String(n).padStart(3, "0");
@@ -44,22 +62,13 @@ export function fechaDiaEn(now: Date, timeZone = APP_DEFAULTS.timezone): string 
   }).format(now);
 }
 
-function mapTurno(row: {
-  id: string;
-  fila_id: string;
-  numero: number;
-  numero_publico: string;
-  estado: TurnoEstado;
-  box_id: string | null;
-  impreso: number;
-  fecha_dia: string;
-  emitido_en: string;
-}): Turno {
+function mapTurno(row: TurnoDbRow): Turno {
   return {
     id: row.id,
     filaId: row.fila_id,
     numero: row.numero,
     numeroPublico: row.numero_publico,
+    apellido: row.apellido ?? null,
     estado: row.estado,
     boxId: row.box_id,
     impreso: Boolean(row.impreso),
@@ -92,7 +101,18 @@ export class TurnosService {
     return row.nombre;
   }
 
-  listFilasActivas(): Array<{
+  getFilaExtraccionId(): string | null {
+    const row = this.db
+      .prepare(
+        `SELECT id FROM filas
+         WHERE letra = 'X' AND visible_turnero = 0 AND activa = 1
+         LIMIT 1`,
+      )
+      .get() as { id: string } | undefined;
+    return row?.id ?? null;
+  }
+
+  listFilasActivas(opts?: { soloTurnero?: boolean }): Array<{
     id: string;
     letra: string;
     nombre: string;
@@ -101,6 +121,7 @@ export class TurnosService {
     esperando: number;
   }> {
     const fecha = fechaDiaEn(this.clock.now());
+    const soloTurnero = opts?.soloTurnero ?? false;
     const rows = this.db
       .prepare(
         `SELECT f.id, f.letra, f.nombre, f.preferencial, f.orden,
@@ -108,9 +129,10 @@ export class TurnosService {
             WHERE t.fila_id = f.id AND t.estado = 'esperando' AND t.fecha_dia = ?) AS esperando
          FROM filas f
          WHERE f.activa = 1
-         ORDER BY f.orden ASC, f.letra ASC`,
+           AND (? = 0 OR f.visible_turnero = 1)
+         ORDER BY f.orden ASC, f.letra ASC, f.nombre ASC`,
       )
-      .all(fecha) as Array<{
+      .all(fecha, soloTurnero ? 1 : 0) as Array<{
       id: string;
       letra: string;
       nombre: string;
@@ -144,33 +166,83 @@ export class TurnosService {
       n: number;
     };
     if (existing.n > 0) return;
-    const seed = [
-      { letra: "E", nombre: "Extracción", preferencial: false, orden: 1 },
-      { letra: "R", nombre: "Entrega de resultados", preferencial: false, orden: 2 },
-      { letra: "P", nombre: "Atención preferencial", preferencial: true, orden: 0 },
-      { letra: "C", nombre: "Consultas y presupuestos", preferencial: false, orden: 3 },
+    const seed: Array<{
+      letra: string;
+      nombre: string;
+      preferencial: boolean;
+      orden: number;
+      visibleTurnero?: boolean;
+    }> = [
+      { letra: "A", nombre: "PAMI", preferencial: false, orden: 0 },
+      { letra: "A", nombre: "IOSE", preferencial: false, orden: 1 },
+      { letra: "A", nombre: "Nobis", preferencial: false, orden: 2 },
+      { letra: "A", nombre: "Municipalidad", preferencial: false, orden: 3 },
+      {
+        letra: "B",
+        nombre: "Otras obras sociales (OSDE, Swiss, Sancor, etc.)",
+        preferencial: false,
+        orden: 4,
+      },
+      { letra: "C", nombre: "Particulares", preferencial: false, orden: 5 },
+      {
+        letra: "D",
+        nombre: "Consultas y retiros de resultados",
+        preferencial: false,
+        orden: 6,
+      },
+      {
+        letra: "X",
+        nombre: "Extracción",
+        preferencial: false,
+        orden: 90,
+        visibleTurnero: false,
+      },
     ];
     for (const f of seed) this.createFila(f);
   }
 
-  /** Box demo local: token fijo para probar el llamador sin admin aún. */
+  /** Boxes demo: 4 secretaría + 3 extracción. */
   seedBoxDemo(): string {
     const existing = this.db.prepare(`SELECT COUNT(*) AS n FROM boxes`).get() as {
       n: number;
     };
     if (existing.n > 0) {
       const row = this.db
-        .prepare(`SELECT token FROM boxes WHERE activo = 1 LIMIT 1`)
-        .get() as { token: string };
-      return row.token;
+        .prepare(
+          `SELECT token FROM boxes WHERE activo = 1 AND tipo = 'secretaria' LIMIT 1`,
+        )
+        .get() as { token: string } | undefined;
+      return row?.token ?? "demo-sec-1";
     }
-    const filas = this.listFilasActivas().map((f) => f.id);
+
+    const ingreso = this.listFilasActivas({ soloTurnero: true }).map((f) => f.id);
+    const extraccionId = this.getFilaExtraccionId();
+    const extFilas = extraccionId ? [extraccionId] : ingreso;
+
+    for (let i = 1; i <= 4; i++) {
+      this.createBox({
+        nombre: `Secretaría ${i}`,
+        filaIds: ingreso,
+        token: `demo-sec-${i}`,
+        tipo: "secretaria",
+      });
+    }
+    for (let i = 1; i <= 3; i++) {
+      this.createBox({
+        nombre: `Extracción ${i}`,
+        filaIds: extFilas,
+        token: `demo-ext-${i}`,
+        tipo: "extraccion",
+      });
+    }
+    // alias histórico
     this.createBox({
-      nombre: "Box 1",
-      filaIds: filas,
+      nombre: "Box 1 (alias Secretaría 1)",
+      filaIds: ingreso,
       token: "demo-box-1",
+      tipo: "secretaria",
     });
-    return "demo-box-1";
+    return "demo-sec-1";
   }
 
   setImpreso(turnoId: string, impreso: boolean): Turno {
@@ -178,21 +250,9 @@ export class TurnosService {
       .prepare(
         `UPDATE turnos SET impreso = ?
          WHERE id = ?
-         RETURNING id, fila_id, numero, numero_publico, estado, box_id, impreso, fecha_dia, emitido_en`,
+         RETURNING ${TURNO_COLS}`,
       )
-      .get(impreso ? 1 : 0, turnoId) as
-      | {
-          id: string;
-          fila_id: string;
-          numero: number;
-          numero_publico: string;
-          estado: TurnoEstado;
-          box_id: string | null;
-          impreso: number;
-          fecha_dia: string;
-          emitido_en: string;
-        }
-      | undefined;
+      .get(impreso ? 1 : 0, turnoId) as TurnoDbRow | undefined;
     if (!row) throw new Error(`turno_inexistente:${turnoId}`);
     return mapTurno(row);
   }
@@ -202,36 +262,44 @@ export class TurnosService {
     nombre: string;
     preferencial: boolean;
     orden?: number;
+    visibleTurnero?: boolean;
   }): string {
     const id = randomUUID();
     const now = this.clock.now().toISOString();
     this.db
       .prepare(
-        `INSERT INTO filas (id, letra, nombre, preferencial, activa, orden, created_at)
-         VALUES (@id, @letra, @nombre, @preferencial, 1, @orden, @created_at)`,
+        `INSERT INTO filas (id, letra, nombre, preferencial, activa, visible_turnero, orden, created_at)
+         VALUES (@id, @letra, @nombre, @preferencial, 1, @visible_turnero, @orden, @created_at)`,
       )
       .run({
         id,
         letra: input.letra,
         nombre: input.nombre,
         preferencial: input.preferencial ? 1 : 0,
+        visible_turnero: input.visibleTurnero === false ? 0 : 1,
         orden: input.orden ?? 0,
         created_at: now,
       });
     return id;
   }
 
-  createBox(input: { nombre: string; filaIds: string[]; token?: string }): string {
+  createBox(input: {
+    nombre: string;
+    filaIds: string[];
+    token?: string;
+    tipo?: BoxTipo;
+  }): string {
     const id = randomUUID();
     const token = input.token ?? randomBytes(24).toString("hex");
+    const tipo = input.tipo ?? "secretaria";
     const now = this.clock.now().toISOString();
     const tx = this.db.transaction(() => {
       this.db
         .prepare(
-          `INSERT INTO boxes (id, nombre, token, activo, created_at)
-           VALUES (@id, @nombre, @token, 1, @created_at)`,
+          `INSERT INTO boxes (id, nombre, token, tipo, activo, created_at)
+           VALUES (@id, @nombre, @token, @tipo, 1, @created_at)`,
         )
-        .run({ id, nombre: input.nombre, token, created_at: now });
+        .run({ id, nombre: input.nombre, token, tipo, created_at: now });
       const link = this.db.prepare(
         `INSERT INTO box_filas (box_id, fila_id) VALUES (?, ?)`,
       );
@@ -245,7 +313,9 @@ export class TurnosService {
 
   emitir(filaId: string): Turno {
     const fila = this.db
-      .prepare(`SELECT id, letra, preferencial FROM filas WHERE id = ? AND activa = 1`)
+      .prepare(
+        `SELECT id, letra, preferencial FROM filas WHERE id = ? AND activa = 1`,
+      )
       .get(filaId) as FilaRow | undefined;
     if (!fila) throw new Error(`fila_inexistente:${filaId}`);
 
@@ -256,30 +326,30 @@ export class TurnosService {
     const turno = this.db.transaction(() => {
       this.db
         .prepare(
-          `INSERT INTO contadores_dia (fecha, fila_id, ultimo)
+          `INSERT INTO contadores_dia (fecha, letra, ultimo)
            VALUES (?, ?, 0)
-           ON CONFLICT(fecha, fila_id) DO NOTHING`,
+           ON CONFLICT(fecha, letra) DO NOTHING`,
         )
-        .run(fecha, filaId);
+        .run(fecha, fila.letra);
 
       const row = this.db
         .prepare(
           `UPDATE contadores_dia
            SET ultimo = ultimo + 1
-           WHERE fecha = ? AND fila_id = ?
+           WHERE fecha = ? AND letra = ?
            RETURNING ultimo`,
         )
-        .get(fecha, filaId) as { ultimo: number };
+        .get(fecha, fila.letra) as { ultimo: number };
 
       const id = randomUUID();
       const numeroPublico = formatNumeroPublico(fila.letra, row.ultimo);
       this.db
         .prepare(
           `INSERT INTO turnos (
-             id, fila_id, numero, numero_publico, estado, box_id, impreso,
+             id, fila_id, numero, numero_publico, apellido, estado, box_id, impreso,
              fecha_dia, emitido_en
            ) VALUES (
-             @id, @fila_id, @numero, @numero_publico, 'esperando', NULL, 0,
+             @id, @fila_id, @numero, @numero_publico, NULL, 'esperando', NULL, 0,
              @fecha_dia, @emitido_en
            )`,
         )
@@ -297,6 +367,7 @@ export class TurnosService {
         fila_id: filaId,
         numero: row.ultimo,
         numero_publico: numeroPublico,
+        apellido: null,
         estado: "esperando",
         box_id: null,
         impreso: 0,
@@ -308,12 +379,73 @@ export class TurnosService {
     return turno;
   }
 
+  asignarApellido(turnoId: string, apellido: string): Turno {
+    const clean = apellido.trim().slice(0, 80);
+    if (!clean) throw new Error("apellido_requerido");
+    const row = this.db
+      .prepare(
+        `UPDATE turnos SET apellido = ?
+         WHERE id = ?
+         RETURNING ${TURNO_COLS}`,
+      )
+      .get(clean, turnoId) as TurnoDbRow | undefined;
+    if (!row) throw new Error(`turno_inexistente:${turnoId}`);
+    return mapTurno(row);
+  }
+
+  /** Mueve a cola Extracción conservando numero_publico y apellido. */
+  enviarAExtraccion(turnoId: string): Turno {
+    const filaX = this.getFilaExtraccionId();
+    if (!filaX) throw new Error("fila_extraccion_inexistente");
+    return this.derivar(turnoId, filaX);
+  }
+
+  /** Llama un turno concreto en un box (despacho a extracción). */
+  llamarTurnoEnBox(boxId: string, turnoId: string): Turno {
+    const box = this.getBox(boxId);
+    if (!box) throw new Error(`box_inexistente:${boxId}`);
+    const llamadoEn = this.clock.now().toISOString();
+
+    const updated = this.db.transaction(() => {
+      // Liberar llamado previo del box
+      const actual = this.getTurnoActualBox(boxId);
+      if (actual && actual.id !== turnoId) {
+        throw new Error("box_ocupado");
+      }
+
+      const row = this.db
+        .prepare(
+          `UPDATE turnos
+           SET estado = 'llamado', box_id = ?, llamado_en = ?, cerrado_en = NULL
+           WHERE id = ? AND estado = 'esperando'
+           RETURNING ${TURNO_COLS}`,
+        )
+        .get(boxId, llamadoEn, turnoId) as TurnoDbRow | undefined;
+      if (!row) throw new Error("turno_no_esperando");
+      return mapTurno(row);
+    });
+    return updated.immediate();
+  }
+
+  listTurnosEsperandoExtraccion(): Turno[] {
+    const filaX = this.getFilaExtraccionId();
+    if (!filaX) return [];
+    const fecha = fechaDiaEn(this.clock.now());
+    const rows = this.db
+      .prepare(
+        `SELECT ${TURNO_COLS} FROM turnos
+         WHERE fila_id = ? AND estado = 'esperando' AND fecha_dia = ?
+         ORDER BY emitido_en ASC`,
+      )
+      .all(filaX, fecha) as TurnoDbRow[];
+    return rows.map(mapTurno);
+  }
+
   llamarSiguiente(boxId: string): Turno | null {
     const now = this.clock.now();
     const fecha = fechaDiaEn(now);
     const llamadoEn = now.toISOString();
 
-    // IMMEDIATE: claim lock before SELECT so two connections no se pisan.
     const claim = this.db.transaction(() => {
       const filas = this.db
         .prepare(
@@ -368,21 +500,9 @@ export class TurnosService {
           `UPDATE turnos
            SET estado = 'llamado', box_id = ?, llamado_en = ?
            WHERE id = ? AND estado = 'esperando'
-           RETURNING id, fila_id, numero, numero_publico, estado, box_id, impreso, fecha_dia, emitido_en`,
+           RETURNING ${TURNO_COLS}`,
         )
-        .get(boxId, llamadoEn, candidato.id) as
-        | {
-            id: string;
-            fila_id: string;
-            numero: number;
-            numero_publico: string;
-            estado: TurnoEstado;
-            box_id: string | null;
-            impreso: number;
-            fecha_dia: string;
-            emitido_en: string;
-          }
-        | undefined;
+        .get(boxId, llamadoEn, candidato.id) as TurnoDbRow | undefined;
 
       return updated ? mapTurno(updated) : null;
     });
@@ -390,21 +510,35 @@ export class TurnosService {
     return claim.immediate();
   }
 
-  getBoxByToken(token: string): { id: string; nombre: string; token: string } | null {
+  getBoxByToken(token: string): {
+    id: string;
+    nombre: string;
+    token: string;
+    tipo: BoxTipo;
+  } | null {
     const row = this.db
       .prepare(
-        `SELECT id, nombre, token FROM boxes WHERE token = ? AND activo = 1`,
+        `SELECT id, nombre, token, tipo FROM boxes WHERE token = ? AND activo = 1`,
       )
-      .get(token) as { id: string; nombre: string; token: string } | undefined;
+      .get(token) as
+      | { id: string; nombre: string; token: string; tipo: BoxTipo }
+      | undefined;
     return row ?? null;
   }
 
-  getBox(boxId: string): { id: string; nombre: string; token: string } | null {
+  getBox(boxId: string): {
+    id: string;
+    nombre: string;
+    token: string;
+    tipo: BoxTipo;
+  } | null {
     const row = this.db
       .prepare(
-        `SELECT id, nombre, token FROM boxes WHERE id = ? AND activo = 1`,
+        `SELECT id, nombre, token, tipo FROM boxes WHERE id = ? AND activo = 1`,
       )
-      .get(boxId) as { id: string; nombre: string; token: string } | undefined;
+      .get(boxId) as
+      | { id: string; nombre: string; token: string; tipo: BoxTipo }
+      | undefined;
     return row ?? null;
   }
 
@@ -412,13 +546,19 @@ export class TurnosService {
     id: string;
     nombre: string;
     token: string;
+    tipo: BoxTipo;
     filaIds: string[];
   }> {
     const boxes = this.db
       .prepare(
-        `SELECT id, nombre, token FROM boxes WHERE activo = 1 ORDER BY nombre ASC`,
+        `SELECT id, nombre, token, tipo FROM boxes WHERE activo = 1 ORDER BY tipo ASC, nombre ASC`,
       )
-      .all() as Array<{ id: string; nombre: string; token: string }>;
+      .all() as Array<{
+      id: string;
+      nombre: string;
+      token: string;
+      tipo: BoxTipo;
+    }>;
     const link = this.db.prepare(
       `SELECT fila_id FROM box_filas WHERE box_id = ?`,
     );
@@ -457,30 +597,25 @@ export class TurnosService {
   getTurnoActualBox(boxId: string): Turno | null {
     const row = this.db
       .prepare(
-        `SELECT id, fila_id, numero, numero_publico, estado, box_id, impreso, fecha_dia, emitido_en
+        `SELECT ${TURNO_COLS}
          FROM turnos
          WHERE box_id = ? AND estado = 'llamado'
          ORDER BY llamado_en DESC
          LIMIT 1`,
       )
-      .get(boxId) as
-      | {
-          id: string;
-          fila_id: string;
-          numero: number;
-          numero_publico: string;
-          estado: TurnoEstado;
-          box_id: string | null;
-          impreso: number;
-          fecha_dia: string;
-          emitido_en: string;
-        }
-      | undefined;
+      .get(boxId) as TurnoDbRow | undefined;
+    return row ? mapTurno(row) : null;
+  }
+
+  getTurno(turnoId: string): Turno | null {
+    const row = this.db
+      .prepare(`SELECT ${TURNO_COLS} FROM turnos WHERE id = ?`)
+      .get(turnoId) as TurnoDbRow | undefined;
     return row ? mapTurno(row) : null;
   }
 
   estadoBox(boxId: string): {
-    box: { id: string; nombre: string };
+    box: { id: string; nombre: string; tipo: BoxTipo };
     turnoActual: Turno | null;
     filas: ReturnType<TurnosService["listFilasActivas"]>;
   } {
@@ -492,7 +627,7 @@ export class TurnosService {
     const ids = new Set(filasBox.map((f) => f.fila_id));
     const filas = this.listFilasActivas().filter((f) => ids.has(f.id));
     return {
-      box: { id: box.id, nombre: box.nombre },
+      box: { id: box.id, nombre: box.nombre, tipo: box.tipo },
       turnoActual: this.getTurnoActualBox(boxId),
       filas,
     };
@@ -506,21 +641,9 @@ export class TurnosService {
       .prepare(
         `UPDATE turnos SET llamado_en = ?
          WHERE id = ?
-         RETURNING id, fila_id, numero, numero_publico, estado, box_id, impreso, fecha_dia, emitido_en`,
+         RETURNING ${TURNO_COLS}`,
       )
-      .get(llamadoEn, actual.id) as
-      | {
-          id: string;
-          fila_id: string;
-          numero: number;
-          numero_publico: string;
-          estado: TurnoEstado;
-          box_id: string | null;
-          impreso: number;
-          fecha_dia: string;
-          emitido_en: string;
-        }
-      | undefined;
+      .get(llamadoEn, actual.id) as TurnoDbRow | undefined;
     return row ? mapTurno(row) : null;
   }
 
@@ -544,21 +667,9 @@ export class TurnosService {
         `UPDATE turnos
          SET estado = ?, cerrado_en = ?
          WHERE id = ? AND estado = 'llamado'
-         RETURNING id, fila_id, numero, numero_publico, estado, box_id, impreso, fecha_dia, emitido_en`,
+         RETURNING ${TURNO_COLS}`,
       )
-      .get(estado, cerradoEn, actual.id) as
-      | {
-          id: string;
-          fila_id: string;
-          numero: number;
-          numero_publico: string;
-          estado: TurnoEstado;
-          box_id: string | null;
-          impreso: number;
-          fecha_dia: string;
-          emitido_en: string;
-        }
-      | undefined;
+      .get(estado, cerradoEn, actual.id) as TurnoDbRow | undefined;
     if (!row) throw new Error("sin_turno_llamado");
     return mapTurno(row);
   }
@@ -570,13 +681,23 @@ export class TurnosService {
   }
 
   getSalaEstado(): {
-    actual: { numeroPublico: string; boxNombre: string } | null;
-    recientes: Array<{ numeroPublico: string; boxNombre: string }>;
+    actual: {
+      numeroPublico: string;
+      apellido: string | null;
+      boxNombre: string;
+    } | null;
+    recientes: Array<{
+      numeroPublico: string;
+      apellido: string | null;
+      boxNombre: string;
+    }>;
   } {
     const fecha = fechaDiaEn(this.clock.now());
     const actualRow = this.db
       .prepare(
-        `SELECT t.numero_publico AS numeroPublico, b.nombre AS boxNombre
+        `SELECT t.numero_publico AS numeroPublico,
+                t.apellido AS apellido,
+                b.nombre AS boxNombre
          FROM turnos t
          JOIN boxes b ON b.id = t.box_id
          WHERE t.estado = 'llamado' AND t.fecha_dia = ?
@@ -584,12 +705,14 @@ export class TurnosService {
          LIMIT 1`,
       )
       .get(fecha) as
-      | { numeroPublico: string; boxNombre: string }
+      | { numeroPublico: string; apellido: string | null; boxNombre: string }
       | undefined;
 
     const recientes = this.db
       .prepare(
-        `SELECT t.numero_publico AS numeroPublico, b.nombre AS boxNombre
+        `SELECT t.numero_publico AS numeroPublico,
+                t.apellido AS apellido,
+                b.nombre AS boxNombre
          FROM turnos t
          JOIN boxes b ON b.id = t.box_id
          WHERE t.llamado_en IS NOT NULL
@@ -598,12 +721,17 @@ export class TurnosService {
          ORDER BY t.llamado_en DESC
          LIMIT 3`,
       )
-      .all(fecha) as Array<{ numeroPublico: string; boxNombre: string }>;
+      .all(fecha) as Array<{
+      numeroPublico: string;
+      apellido: string | null;
+      boxNombre: string;
+    }>;
 
     return {
       actual: actualRow
         ? {
             numeroPublico: actualRow.numeroPublico,
+            apellido: actualRow.apellido,
             boxNombre: actualRow.boxNombre,
           }
         : null,
@@ -657,23 +785,8 @@ export class TurnosService {
 
     const updated = this.db.transaction(() => {
       const actual = this.db
-        .prepare(
-          `SELECT id, fila_id, numero, numero_publico, estado, box_id, impreso, fecha_dia, emitido_en
-           FROM turnos WHERE id = ?`,
-        )
-        .get(turnoId) as
-        | {
-            id: string;
-            fila_id: string;
-            numero: number;
-            numero_publico: string;
-            estado: TurnoEstado;
-            box_id: string | null;
-            impreso: number;
-            fecha_dia: string;
-            emitido_en: string;
-          }
-        | undefined;
+        .prepare(`SELECT ${TURNO_COLS} FROM turnos WHERE id = ?`)
+        .get(turnoId) as TurnoDbRow | undefined;
 
       if (!actual) throw new Error(`turno_inexistente:${turnoId}`);
 

@@ -109,7 +109,7 @@ export async function buildApp(opts: BuildAppOptions) {
   });
 
   app.get("/api/filas", async () => ({
-    filas: service.listFilasActivas(),
+    filas: service.listFilasActivas({ soloTurnero: true }),
   }));
 
   app.post<{ Body: { filaId?: string } }>("/api/turnos", async (req, reply) => {
@@ -311,6 +311,66 @@ export async function buildApp(opts: BuildAppOptions) {
     }
   });
 
+  app.get("/api/admin/extraccion/cola", async (req, reply) => {
+    if (!requireAdmin(req.headers["x-admin-pin"])) {
+      return reply.code(401).send({
+        error: { code: "pin_invalido", message: "PIN admin inválido" },
+      });
+    }
+    return {
+      turnos: service.listTurnosEsperandoExtraccion(),
+      boxes: service.listBoxes().filter((b) => b.tipo === "extraccion"),
+    };
+  });
+
+  app.patch<{
+    Params: { turnoId: string };
+    Body: { apellido?: string };
+  }>("/api/admin/turnos/:turnoId/apellido", async (req, reply) => {
+    if (!requireAdmin(req.headers["x-admin-pin"])) {
+      return reply.code(401).send({
+        error: { code: "pin_invalido", message: "PIN admin inválido" },
+      });
+    }
+    try {
+      return {
+        turno: service.asignarApellido(req.params.turnoId, req.body?.apellido ?? ""),
+      };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "";
+      return reply.code(400).send({
+        error: { code: "apellido_invalido", message: msg || "Apellido inválido" },
+      });
+    }
+  });
+
+  app.post<{
+    Params: { turnoId: string };
+    Body: { boxId?: string };
+  }>("/api/admin/turnos/:turnoId/llamar-en-box", async (req, reply) => {
+    if (!requireAdmin(req.headers["x-admin-pin"])) {
+      return reply.code(401).send({
+        error: { code: "pin_invalido", message: "PIN admin inválido" },
+      });
+    }
+    const boxId = req.body?.boxId;
+    if (!boxId) {
+      return reply.code(400).send({
+        error: { code: "box_requerido", message: "Falta boxId" },
+      });
+    }
+    try {
+      const turno = service.llamarTurnoEnBox(boxId, req.params.turnoId);
+      notifySala();
+      return { turno };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "";
+      return reply.code(409).send({
+        error: { code: "llamar_fallo", message: msg || "No se pudo llamar" },
+      });
+    }
+  });
+
   app.get<{ Params: { token: string } }>(
     "/api/boxes/by-token/:token",
     async (req, reply) => {
@@ -320,7 +380,7 @@ export async function buildApp(opts: BuildAppOptions) {
           error: { code: "box_inexistente", message: "Box no encontrado" },
         });
       }
-      return { box: { id: box.id, nombre: box.nombre } };
+      return { box: { id: box.id, nombre: box.nombre, tipo: box.tipo } };
     },
   );
 
@@ -465,6 +525,73 @@ export async function buildApp(opts: BuildAppOptions) {
         }
         return reply.code(400).send({
           error: { code: "derivar_fallo", message: msg || "No se pudo derivar" },
+        });
+      }
+    },
+  );
+
+  app.patch<{
+    Params: { boxId: string };
+    Body: { apellido?: string };
+  }>("/api/boxes/:boxId/apellido", async (req, reply) => {
+    const auth = assertBoxToken(
+      service,
+      req.params.boxId,
+      extractBoxToken(req),
+    );
+    if (!auth.ok) {
+      return reply.code(auth.status).send({
+        error: { code: auth.code, message: auth.message },
+      });
+    }
+    const actual = service.getTurnoActualBox(req.params.boxId);
+    if (!actual) {
+      return reply.code(409).send({
+        error: { code: "sin_turno_llamado", message: "No hay turno llamado" },
+      });
+    }
+    try {
+      return {
+        turno: service.asignarApellido(actual.id, req.body?.apellido ?? ""),
+      };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "";
+      return reply.code(400).send({
+        error: { code: "apellido_invalido", message: msg || "Apellido inválido" },
+      });
+    }
+  });
+
+  app.post<{ Params: { boxId: string } }>(
+    "/api/boxes/:boxId/enviar-extraccion",
+    async (req, reply) => {
+      const auth = assertBoxToken(
+        service,
+        req.params.boxId,
+        extractBoxToken(req),
+      );
+      if (!auth.ok) {
+        return reply.code(auth.status).send({
+          error: { code: auth.code, message: auth.message },
+        });
+      }
+      const actual = service.getTurnoActualBox(req.params.boxId);
+      if (!actual) {
+        return reply.code(409).send({
+          error: { code: "sin_turno_llamado", message: "No hay turno llamado" },
+        });
+      }
+      try {
+        const turno = service.enviarAExtraccion(actual.id);
+        notifySala();
+        return { turno };
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "";
+        return reply.code(400).send({
+          error: {
+            code: "extraccion_fallo",
+            message: msg || "No se pudo enviar a extracción",
+          },
         });
       }
     },

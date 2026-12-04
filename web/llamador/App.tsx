@@ -11,12 +11,13 @@ type Fila = {
 type Turno = {
   id: string;
   numeroPublico: string;
+  apellido?: string | null;
   filaId: string;
   estado: string;
 };
 
 type Estado = {
-  box: { id: string; nombre: string };
+  box: { id: string; nombre: string; tipo?: "secretaria" | "extraccion" };
   turnoActual: Turno | null;
   filas: Fila[];
 };
@@ -40,6 +41,7 @@ export function App() {
   const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [destino, setDestino] = useState("");
+  const [apellidoInput, setApellidoInput] = useState("");
   const [bootFailed, setBootFailed] = useState(false);
 
   const authHeaders = useMemo(
@@ -87,7 +89,11 @@ export function App() {
     })();
   }, [token, refresh]);
 
-  async function action(path: string, body?: unknown) {
+  async function action(
+    path: string,
+    body?: unknown,
+    method: "POST" | "PATCH" = "POST",
+  ) {
     if (!boxId || busy) return;
     setBusy(true);
     setError(null);
@@ -99,7 +105,7 @@ export function App() {
         headers["content-type"] = "application/json";
       }
       const res = await fetch(`/api/boxes/${boxId}/${path}`, {
-        method: "POST",
+        method,
         headers,
         body: payload,
       });
@@ -184,6 +190,9 @@ export function App() {
       <section className={`ll-actual${actual ? "" : " empty"}`}>
         <div className="label">Turno actual</div>
         <div className="numero">{actual?.numeroPublico ?? "—"}</div>
+        {actual?.apellido ? (
+          <div className="label">{actual.apellido}</div>
+        ) : null}
         <div className="label">
           {actual ? "En atención / llamado" : "Sin llamado"}
         </div>
@@ -223,6 +232,42 @@ export function App() {
           Ausente
         </button>
       </div>
+
+      {actual && estado.box.tipo !== "extraccion" ? (
+        <div className="ll-derive">
+          <label>
+            Apellido del paciente
+            <input
+              value={apellidoInput}
+              onChange={(e) => setApellidoInput(e.target.value)}
+              placeholder={actual.apellido ?? "Ej. Bertero"}
+              maxLength={80}
+            />
+          </label>
+          <button
+            type="button"
+            className="ll-btn"
+            disabled={busy || !apellidoInput.trim()}
+            onClick={() =>
+              void action(
+                "apellido",
+                { apellido: apellidoInput.trim() },
+                "PATCH",
+              ).then(() => setApellidoInput(""))
+            }
+          >
+            Guardar apellido
+          </button>
+          <button
+            type="button"
+            className="ll-btn primary"
+            disabled={busy}
+            onClick={() => void action("enviar-extraccion")}
+          >
+            Enviar a extracción
+          </button>
+        </div>
+      ) : null}
 
       {actual ? (
         <div className="ll-derive">

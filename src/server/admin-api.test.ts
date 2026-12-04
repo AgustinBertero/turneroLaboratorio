@@ -82,11 +82,11 @@ describe("API admin", () => {
     const filas = (
       await app.inject({ method: "GET", url: "/api/filas" })
     ).json() as { filas: Array<{ id: string; letra: string }> };
-    const e = filas.filas.find((f) => f.letra === "E")!;
+    const pami = filas.filas.find((f) => f.letra === "A")!;
     await app.inject({
       method: "POST",
       url: "/api/turnos",
-      payload: { filaId: e.id },
+      payload: { filaId: pami.id },
     });
 
     const boxes = await app.inject({
@@ -95,8 +95,9 @@ describe("API admin", () => {
       headers: { "x-admin-pin": "123456" },
     });
     expect(boxes.statusCode).toBe(200);
-    const boxId = (boxes.json() as { boxes: Array<{ id: string; token: string }> })
-      .boxes[0]!;
+    const boxId = (
+      boxes.json() as { boxes: Array<{ id: string; token: string; tipo: string }> }
+    ).boxes.find((b) => b.tipo === "secretaria" && b.token === "demo-sec-1")!;
 
     await app.inject({
       method: "POST",
@@ -120,7 +121,7 @@ describe("API admin", () => {
       totales: { atendidos: number };
     };
     expect(body.totales.atendidos).toBeGreaterThanOrEqual(1);
-    expect(body.porFila.some((r) => r.letra === "E" && r.atendidos >= 1)).toBe(
+    expect(body.porFila.some((r) => r.letra === "A" && r.atendidos >= 1)).toBe(
       true,
     );
   });

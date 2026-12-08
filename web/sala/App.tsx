@@ -151,7 +151,7 @@ export function App() {
 
         <section className="sala-recientes" aria-label="Últimos llamados">
           <header className="sala-recientes-head">
-            <h2>Anteriores</h2>
+            <h2>Ú L T I M O S L L A M A D O S</h2>
           </header>
           {recientes.length === 0 ? (
             <p className="sala-recientes-empty-msg">

@@ -9,7 +9,7 @@ import { BertiumCredit } from "../shared/BertiumCredit";
 import { playTurnoAnnouncement } from "./playVoice";
 import { SalaAds } from "./SalaAds";
 
-const RECIENTES_VISIBLE = 5;
+const RECIENTES_VISIBLE = 4;
 
 function wsUrl(): string {
   const proto = window.location.protocol === "https:" ? "wss" : "ws";

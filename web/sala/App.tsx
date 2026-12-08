@@ -5,6 +5,7 @@ import {
   type SalaSnapshot,
 } from "@shared/ws-reconnect";
 import { applyThemeFromApi } from "../shared/applyTheme";
+import { BertiumCredit } from "../shared/BertiumCredit";
 import { playTurnoAnnouncement } from "./playVoice";
 
 function wsUrl(): string {
@@ -137,6 +138,8 @@ export function App() {
               ? "Reconectando…"
               : "Conectando…"}
       </div>
+
+      <BertiumCredit />
     </div>
   );
 }

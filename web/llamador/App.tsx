@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { applyThemeFromApi } from "../shared/applyTheme";
+import { BertiumCredit } from "../shared/BertiumCredit";
 
 type Fila = {
   id: string;
@@ -329,6 +330,8 @@ export function App() {
           </div>
         </section>
       ) : null}
+
+      <BertiumCredit />
     </div>
   );
 }

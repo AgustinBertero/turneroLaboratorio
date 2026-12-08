@@ -1,0 +1,27 @@
+[Unit]
+Description=Turnos LBC (Laboratorio Bioquimico Central)
+Documentation=https://github.com/AgustinBertero/turneroLaboratorio
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=laboratorio-bioqu-mico-central
+Group=laboratorio-bioqu-mico-central
+SupplementaryGroups=lp
+WorkingDirectory=/home/laboratorio-bioqu-mico-central/apps/turnos
+Environment=NODE_ENV=production
+Environment=PORT=8787
+Environment=TZ=America/Argentina/Cordoba
+Environment=PRINTER_MODE=usb
+Environment=PRINTER_DEVICE=/dev/lp0
+Environment=PRINTER_COLUMNS=32
+Environment=DATABASE_PATH=/home/laboratorio-bioqu-mico-central/apps/turnos/data/turnos.sqlite
+Environment=BACKUP_DIR=/home/laboratorio-bioqu-mico-central/apps/turnos/data/backups
+ExecStart=/usr/bin/node dist/server/index.js
+Restart=always
+RestartSec=3
+# Fallo de impresora no debe tumbar el proceso; la app ya tolera printError
+
+[Install]
+WantedBy=multi-user.target

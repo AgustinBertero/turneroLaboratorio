@@ -1,0 +1,2 @@
+# Impresora paralela ICOD T58K2 del P156 — permisos estables tras reboot
+KERNEL=="lp[0-9]*", MODE="0660", GROUP="lp"

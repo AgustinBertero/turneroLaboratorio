@@ -9,6 +9,8 @@ import { BertiumCredit } from "../shared/BertiumCredit";
 import { playTurnoAnnouncement } from "./playVoice";
 import { SalaAds } from "./SalaAds";
 
+const RECIENTES_VISIBLE = 5;
+
 function wsUrl(): string {
   const proto = window.location.protocol === "https:" ? "wss" : "ws";
   return `${proto}://${window.location.host}/ws`;
@@ -59,8 +61,6 @@ export function App() {
       reconnectMs: 1200,
     });
 
-    // No usar window offline: Android marca "sin internet" sin WAN
-    // aunque la LAN del lab funcione. Solo confiamos en el WebSocket.
     return () => {
       client.close();
     };
@@ -93,6 +93,8 @@ export function App() {
         ? "Reconectando al servidor…"
         : "Conectando…";
 
+  const recientes = snap.recientes.slice(0, RECIENTES_VISIBLE);
+
   return (
     <div className="sala">
       {!unlocked ? (
@@ -117,7 +119,7 @@ export function App() {
 
       <div className="sala-body">
         <main className="sala-main">
-          <div className="sala-label">Turno</div>
+          <div className="sala-label">Llamando ahora</div>
           <div className="sala-numero">
             {snap.actual?.numeroPublico ?? "—"}
           </div>
@@ -131,23 +133,36 @@ export function App() {
           </div>
         </main>
 
+        <section className="sala-recientes" aria-label="Últimos llamados">
+          <header className="sala-recientes-head">
+            <h2>Anteriores</h2>
+          </header>
+          {recientes.length === 0 ? (
+            <p className="sala-recientes-empty-msg">
+              Acá se listan los turnos que ya fueron llamados.
+            </p>
+          ) : (
+            <ul className="sala-recientes-list">
+              {recientes.map((r, i) => (
+                <li
+                  className="sala-reciente"
+                  key={`${r.numeroPublico}-${i}`}
+                >
+                  <div className="n">{r.numeroPublico}</div>
+                  <div className="meta">
+                    {r.apellido ? (
+                      <span className="ap">{r.apellido}</span>
+                    ) : null}
+                    <span className="bx">{r.boxNombre}</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
         <SalaAds />
       </div>
-
-      {snap.recientes.length > 0 ? (
-        <section className="sala-recientes" aria-label="Últimos llamados">
-          {snap.recientes.slice(0, 3).map((r, i) => (
-            <div className="sala-reciente" key={`${r.numeroPublico}-${i}`}>
-              <div className="n">{r.numeroPublico}</div>
-              <div className="b">
-                {[r.apellido, r.boxNombre].filter(Boolean).join(" · ") || " "}
-              </div>
-            </div>
-          ))}
-        </section>
-      ) : (
-        <div className="sala-recientes sala-recientes-empty" aria-hidden="true" />
-      )}
 
       <div className="sala-status" role="status">
         {statusText}

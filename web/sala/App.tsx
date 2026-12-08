@@ -4,15 +4,26 @@ import {
   type SalaConnStatus,
   type SalaSnapshot,
 } from "@shared/ws-reconnect";
+import {
+  filterSalaSnapshot,
+  salaVistaFromPath,
+  tituloSalaVista,
+  type SalaVista,
+} from "@shared/sala-filtro";
 import { applyThemeFromApi } from "../shared/applyTheme";
 import { BertiumCredit } from "../shared/BertiumCredit";
 import { playTurnoAnnouncement } from "./playVoice";
 
 const RECIENTES_VISIBLE = 9;
+const VISTA: SalaVista = salaVistaFromPath(window.location.pathname);
 
 function wsUrl(): string {
   const proto = window.location.protocol === "https:" ? "wss" : "ws";
   return `${proto}://${window.location.host}/ws`;
+}
+
+function applyVista(snap: SalaSnapshot): SalaSnapshot {
+  return filterSalaSnapshot(snap, VISTA);
 }
 
 export function App() {
@@ -37,13 +48,15 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    void fetch("/api/sala/estado")
+    const q =
+      VISTA === "todas" ? "" : `?tipo=${encodeURIComponent(VISTA)}`;
+    void fetch(`/api/sala/estado${q}`)
       .then(async (r) => {
         if (!r.ok) throw new Error("No se pudo cargar el estado de sala");
         return r.json() as Promise<SalaSnapshot>;
       })
       .then((data) => {
-        setSnap(data);
+        setSnap(applyVista(data));
         setLoadError(null);
       })
       .catch(() => {
@@ -53,7 +66,7 @@ export function App() {
     const client = createSalaSocket({
       url: wsUrl(),
       onSnapshot: (s) => {
-        setSnap(s);
+        setSnap(applyVista(s));
         setLoadError(null);
       },
       onStatus: setConn,
@@ -93,6 +106,7 @@ export function App() {
         : "Conectando…";
 
   const recientes = snap.recientes.slice(0, RECIENTES_VISIBLE);
+  const titulo = tituloSalaVista(VISTA);
 
   return (
     <div className="sala">
@@ -114,6 +128,9 @@ export function App() {
           alt="Laboratorio Bioquímico Central"
         />
         <strong>Laboratorio Bioquímico Central</strong>
+        {VISTA !== "todas" ? (
+          <span className="sala-vista">{titulo}</span>
+        ) : null}
       </header>
 
       <div className="sala-body">

@@ -682,51 +682,66 @@ export class TurnosService {
     return this.derivar(actual.id, filaDestinoId);
   }
 
-  getSalaEstado(): {
+  getSalaEstado(opts?: { tipo?: BoxTipo }): {
     actual: {
       numeroPublico: string;
       apellido: string | null;
       boxNombre: string;
+      boxTipo: BoxTipo;
     } | null;
     recientes: Array<{
       numeroPublico: string;
       apellido: string | null;
       boxNombre: string;
+      boxTipo: BoxTipo;
     }>;
   } {
     const fecha = fechaDiaEn(this.clock.now());
+    const tipo = opts?.tipo;
+    const tipoClause = tipo ? " AND b.tipo = ?" : "";
+    const actualParams = tipo ? [fecha, tipo] : [fecha];
     const actualRow = this.db
       .prepare(
         `SELECT t.numero_publico AS numeroPublico,
                 t.apellido AS apellido,
-                b.nombre AS boxNombre
+                b.nombre AS boxNombre,
+                b.tipo AS boxTipo
          FROM turnos t
          JOIN boxes b ON b.id = t.box_id
-         WHERE t.estado = 'llamado' AND t.fecha_dia = ?
+         WHERE t.estado = 'llamado' AND t.fecha_dia = ?${tipoClause}
          ORDER BY t.llamado_en DESC
          LIMIT 1`,
       )
-      .get(fecha) as
-      | { numeroPublico: string; apellido: string | null; boxNombre: string }
+      .get(...actualParams) as
+      | {
+          numeroPublico: string;
+          apellido: string | null;
+          boxNombre: string;
+          boxTipo: BoxTipo;
+        }
       | undefined;
 
+    // Sin filtro: más filas para que /sala/secretaria|extraccion/ filtren en cliente vía WS.
+    const limit = tipo ? 9 : 30;
     const recientes = this.db
       .prepare(
         `SELECT t.numero_publico AS numeroPublico,
                 t.apellido AS apellido,
-                b.nombre AS boxNombre
+                b.nombre AS boxNombre,
+                b.tipo AS boxTipo
          FROM turnos t
          JOIN boxes b ON b.id = t.box_id
          WHERE t.llamado_en IS NOT NULL
            AND t.fecha_dia = ?
-           AND t.estado != 'llamado'
+           AND t.estado != 'llamado'${tipoClause}
          ORDER BY t.llamado_en DESC
-         LIMIT 9`,
+         LIMIT ${limit}`,
       )
-      .all(fecha) as Array<{
+      .all(...actualParams) as Array<{
       numeroPublico: string;
       apellido: string | null;
       boxNombre: string;
+      boxTipo: BoxTipo;
     }>;
 
     return {
@@ -735,6 +750,7 @@ export class TurnosService {
             numeroPublico: actualRow.numeroPublico,
             apellido: actualRow.apellido,
             boxNombre: actualRow.boxNombre,
+            boxTipo: actualRow.boxTipo,
           }
         : null,
       recientes,

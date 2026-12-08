@@ -1,13 +1,17 @@
+export type SalaBoxTipo = "secretaria" | "extraccion";
+
 export type SalaSnapshot = {
   actual: {
     numeroPublico: string;
     apellido?: string | null;
     boxNombre: string;
+    boxTipo: SalaBoxTipo;
   } | null;
   recientes: Array<{
     numeroPublico: string;
     apellido?: string | null;
     boxNombre: string;
+    boxTipo: SalaBoxTipo;
   }>;
 };
 

@@ -18,7 +18,6 @@ import {
   createLocalBackup,
   listLocalBackups,
 } from "./backup/local-backup.js";
-
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export type BuildAppOptions = {
@@ -448,7 +447,16 @@ export async function buildApp(opts: BuildAppOptions) {
     },
   );
 
-  app.get("/api/sala/estado", async () => service.getSalaEstado());
+  app.get<{ Querystring: { tipo?: string } }>(
+    "/api/sala/estado",
+    async (req) => {
+      const tipo = req.query.tipo;
+      if (tipo === "secretaria" || tipo === "extraccion") {
+        return service.getSalaEstado({ tipo });
+      }
+      return service.getSalaEstado();
+    },
+  );
 
   app.post<{ Params: { boxId: string } }>(
     "/api/boxes/:boxId/atendido",
@@ -631,6 +639,12 @@ export async function buildApp(opts: BuildAppOptions) {
       reply.redirect("/llamador/demo-box-1/"),
     );
     app.get("/sala", async (_req, reply) => reply.redirect("/sala/"));
+    app.get("/sala/secretaria", async (_req, reply) =>
+      reply.redirect("/sala/secretaria/"),
+    );
+    app.get("/sala/extraccion", async (_req, reply) =>
+      reply.redirect("/sala/extraccion/"),
+    );
     app.get("/admin", async (_req, reply) => reply.redirect("/admin/"));
     app.setNotFoundHandler((req, reply) => {
       if (req.url.startsWith("/api/")) {

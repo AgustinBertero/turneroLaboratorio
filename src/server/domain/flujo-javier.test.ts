@@ -84,6 +84,7 @@ describe("Flujo Javier: letras compartidas + apellido + extracción", () => {
     expect(sala.actual?.numeroPublico).toBe("A-001");
     expect(sala.actual?.apellido).toBe("Bertero");
     expect(sala.actual?.boxNombre).toBe("Extracción 1");
+    expect(sala.actual?.boxTipo).toBe("extraccion");
   });
 
   it("seed crea 4 secretaría + 3 extracción (+ alias)", () => {

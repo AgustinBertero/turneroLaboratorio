@@ -30,6 +30,7 @@ export class SalaHub {
     numeroPublico: string;
     apellido?: string | null;
     boxNombre: string;
+    boxTipo?: "secretaria" | "extraccion";
   }) {
     this.broadcast({ type: "turno.llamado", ...payload });
   }

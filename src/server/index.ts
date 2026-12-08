@@ -90,4 +90,6 @@ console.log(`turnero  http://127.0.0.1:${port}/turnero/`);
 console.log(`llamador http://127.0.0.1:${port}/llamador/demo-sec-1/ (sec)`);
 console.log(`         http://127.0.0.1:${port}/llamador/demo-ext-1/ (ext)`);
 console.log(`sala     http://127.0.0.1:${port}/sala/`);
+console.log(`sala sec http://127.0.0.1:${port}/sala/secretaria/`);
+console.log(`sala ext http://127.0.0.1:${port}/sala/extraccion/`);
 console.log(`admin    http://127.0.0.1:${port}/admin/  (PIN demo 123456)`);

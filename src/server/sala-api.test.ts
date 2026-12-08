@@ -64,10 +64,37 @@ describe("API sala + WS", () => {
     const res = await app.inject({ method: "GET", url: "/api/sala/estado" });
     expect(res.statusCode).toBe(200);
     const body = res.json() as {
-      actual: { numeroPublico: string; boxNombre: string } | null;
+      actual: {
+        numeroPublico: string;
+        boxNombre: string;
+        boxTipo: string;
+      } | null;
       recientes: Array<{ numeroPublico: string }>;
     };
     expect(body.actual?.numeroPublico).toBe("A-001");
     expect(body.actual?.boxNombre).toBe("Box 2");
+    expect(body.actual?.boxTipo).toBe("secretaria");
+  });
+
+  it("GET /api/sala/estado?tipo= filtra por box", async () => {
+    await app.inject({
+      method: "POST",
+      url: `/api/boxes/${boxId}/llamar-siguiente`,
+      headers: { "x-box-token": token },
+    });
+
+    const sec = await app.inject({
+      method: "GET",
+      url: "/api/sala/estado?tipo=secretaria",
+    });
+    expect(sec.statusCode).toBe(200);
+    expect(sec.json().actual?.numeroPublico).toBe("A-001");
+
+    const ext = await app.inject({
+      method: "GET",
+      url: "/api/sala/estado?tipo=extraccion",
+    });
+    expect(ext.statusCode).toBe(200);
+    expect(ext.json().actual).toBeNull();
   });
 });

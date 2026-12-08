@@ -21,7 +21,7 @@ function createPrinter(): EscPosPrinter {
   const mode = process.env.PRINTER_MODE ?? "mock";
   if (mode === "usb") {
     return new EscPosUsb({
-      devicePath: process.env.PRINTER_DEVICE ?? "/dev/usb/lp0",
+      devicePath: process.env.PRINTER_DEVICE ?? "/dev/lp0",
     });
   }
   if (mode === "network") {

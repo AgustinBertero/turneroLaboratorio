@@ -7,6 +7,7 @@ import {
 import { applyThemeFromApi } from "../shared/applyTheme";
 import { BertiumCredit } from "../shared/BertiumCredit";
 import { playTurnoAnnouncement } from "./playVoice";
+import { SalaAds } from "./SalaAds";
 
 function wsUrl(): string {
   const proto = window.location.protocol === "https:" ? "wss" : "ws";
@@ -45,7 +46,7 @@ export function App() {
         setLoadError(null);
       })
       .catch(() => {
-        setLoadError("Sin datos de sala. Reintentando…");
+        setLoadError("Sin datos del servidor local. Reintentando…");
       });
 
     const client = createSalaSocket({
@@ -58,11 +59,10 @@ export function App() {
       reconnectMs: 1200,
     });
 
-    const onOffline = () => setConn("retry");
-    window.addEventListener("offline", onOffline);
+    // No usar window offline: Android marca "sin internet" sin WAN
+    // aunque la LAN del lab funcione. Solo confiamos en el WebSocket.
     return () => {
       client.close();
-      window.removeEventListener("offline", onOffline);
     };
   }, []);
 
@@ -85,6 +85,14 @@ export function App() {
     setUnlocked(true);
   }
 
+  const statusText = loadError
+    ? loadError
+    : conn === "live"
+      ? "En vivo · red local"
+      : conn === "retry"
+        ? "Reconectando al servidor…"
+        : "Conectando…";
+
   return (
     <div className="sala">
       {!unlocked ? (
@@ -92,34 +100,43 @@ export function App() {
           <button type="button" onClick={() => void unlock()}>
             Tocá para iniciar anuncios
           </button>
+          <p className="sala-unlock-hint">
+            Si el navegador dice “sin conexión a internet”, ignorá el aviso:
+            esta pantalla usa la red del laboratorio, no hace falta internet.
+          </p>
         </div>
       ) : null}
 
       <header className="sala-brand">
-        <img src="/brand/logo-lbc-white.png" alt="Laboratorio Bioquímico Central" />
+        <img
+          src="/brand/logo-lbc-white.png"
+          alt="Laboratorio Bioquímico Central"
+        />
         <strong>Laboratorio Bioquímico Central</strong>
       </header>
 
-      <main className="sala-main">
-        <div className="sala-label">Turno</div>
-        <div className="sala-numero">
-          {snap.actual?.numeroPublico ?? "—"}
-        </div>
-        {snap.actual?.apellido ? (
-          <div className="sala-apellido">{snap.actual.apellido}</div>
-        ) : null}
-        <div className="sala-box">
-          {snap.actual ? snap.actual.boxNombre : "Aguarde su llamado"}
-        </div>
-      </main>
+      <div className="sala-body">
+        <main className="sala-main">
+          <div className="sala-label">Turno</div>
+          <div className="sala-numero">
+            {snap.actual?.numeroPublico ?? "—"}
+          </div>
+          {snap.actual?.apellido ? (
+            <div className="sala-apellido">{snap.actual.apellido}</div>
+          ) : null}
+          <div className="sala-box">
+            {snap.actual
+              ? `Pase a ${snap.actual.boxNombre}`
+              : "Aguarde su llamado"}
+          </div>
+        </main>
 
-      <section className="sala-recientes" aria-label="Últimos llamados">
-        {(snap.recientes.length
-          ? snap.recientes
-          : [{ numeroPublico: "—", boxNombre: "", apellido: null }]
-        )
-          .slice(0, 3)
-          .map((r, i) => (
+        <SalaAds />
+      </div>
+
+      {snap.recientes.length > 0 ? (
+        <section className="sala-recientes" aria-label="Últimos llamados">
+          {snap.recientes.slice(0, 3).map((r, i) => (
             <div className="sala-reciente" key={`${r.numeroPublico}-${i}`}>
               <div className="n">{r.numeroPublico}</div>
               <div className="b">
@@ -127,19 +144,16 @@ export function App() {
               </div>
             </div>
           ))}
-      </section>
+        </section>
+      ) : (
+        <div className="sala-recientes sala-recientes-empty" aria-hidden="true" />
+      )}
 
       <div className="sala-status" role="status">
-        {loadError
-          ? loadError
-          : conn === "live"
-            ? "En vivo"
-            : conn === "retry"
-              ? "Reconectando…"
-              : "Conectando…"}
+        {statusText}
       </div>
 
-      <BertiumCredit />
+      <BertiumCredit className="sala-bertium" />
     </div>
   );
 }

@@ -132,6 +132,9 @@ export async function buildApp(opts: BuildAppOptions) {
       labNombre: LBC_BRAND.name,
     });
 
+    // Avisa clientes de sala (WS); llamadores también poll-ean /estado
+    notifySala();
+
     return reply.code(201).send(result);
   });
 

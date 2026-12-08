@@ -44,6 +44,12 @@ sudo systemctl restart turnos
 
 Autologin + Chromium a `http://127.0.0.1:8787/turnero/` — pendiente etapa kiosk.
 
+## Sala / llamadores en LAN
+
+- Misma wifi/cable que el POS (no hace falta internet WAN).
+- Android a veces muestra “Sin conexión a internet” por no tener fibra: **ignorar** si `http://IP-POS:8787/sala/` carga.
+- Publicidad: imágenes en `web/public/ads/` + lista en `ads/manifest.json` (ver README ahí).
+
 ## Notas
 
 - `.env` en disco **no** lo lee Node hoy; el servicio systemd inyecta `PRINTER_*`.

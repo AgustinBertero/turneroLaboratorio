@@ -30,6 +30,8 @@ type Estado = {
 
 type Resumen = { atendidos: number; ausentes: number; derivados: number };
 
+type AreaBox = { id: string; nombre: string; tipo: string };
+
 function tokenFromPath(): string | null {
   const parts = window.location.pathname.split("/").filter(Boolean);
   // /llamador/<token>/...
@@ -41,6 +43,8 @@ function tokenFromPath(): string | null {
 export function App() {
   const token = useMemo(() => tokenFromPath(), []);
   const [boxId, setBoxId] = useState<string | null>(null);
+  const [areaBoxes, setAreaBoxes] = useState<AreaBox[] | null>(null);
+  const [areaNombre, setAreaNombre] = useState<string | null>(null);
   const [estado, setEstado] = useState<Estado | null>(null);
   const [resumen, setResumen] = useState<Resumen | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -57,31 +61,37 @@ export function App() {
     [token],
   );
 
+  const isArea = areaBoxes !== null;
+
   useEffect(() => {
     void applyThemeFromApi();
     void registerLlamadorServiceWorker();
   }, []);
 
   useEffect(() => {
-    if (!estado?.box.nombre) return;
+    const title = estado?.box.nombre ?? areaNombre;
+    if (!title) return;
     const startUrl = `${window.location.pathname}${window.location.search}`;
     return attachLlamadorManifest({
-      boxNombre: estado.box.nombre,
+      boxNombre: title,
       startUrl: startUrl.endsWith("/") ? startUrl : `${startUrl}/`,
     });
-  }, [estado?.box.nombre]);
+  }, [estado?.box.nombre, areaNombre]);
 
-  const refresh = useCallback(async (id: string) => {
-    const [eRes, rRes] = await Promise.all([
-      fetch(`/api/boxes/${id}/estado`, { headers: authHeaders }),
-      fetch(`/api/boxes/${id}/resumen-dia`, { headers: authHeaders }),
-    ]);
-    if (!eRes.ok || !rRes.ok) {
-      throw new Error("No se pudo actualizar el estado del box");
-    }
-    setEstado((await eRes.json()) as Estado);
-    setResumen((await rRes.json()) as Resumen);
-  }, [authHeaders]);
+  const refresh = useCallback(
+    async (id: string) => {
+      const [eRes, rRes] = await Promise.all([
+        fetch(`/api/boxes/${id}/estado`, { headers: authHeaders }),
+        fetch(`/api/boxes/${id}/resumen-dia`, { headers: authHeaders }),
+      ]);
+      if (!eRes.ok || !rRes.ok) {
+        throw new Error("No se pudo actualizar el estado del box");
+      }
+      setEstado((await eRes.json()) as Estado);
+      setResumen((await rRes.json()) as Resumen);
+    },
+    [authHeaders],
+  );
 
   useEffect(() => {
     if (!token) {
@@ -91,9 +101,29 @@ export function App() {
     }
     void (async () => {
       try {
+        const areaRes = await fetch(`/api/areas/by-token/${token}`);
+        if (areaRes.ok) {
+          const data = (await areaRes.json()) as {
+            area: { nombre: string };
+            boxes: AreaBox[];
+          };
+          if (!data.boxes.length) {
+            throw new Error("No hay boxes de extracción configurados");
+          }
+          setAreaBoxes(data.boxes);
+          setAreaNombre(data.area.nombre);
+          setBoxId(data.boxes[0]!.id);
+          await refresh(data.boxes[0]!.id);
+          setError(null);
+          setBootFailed(false);
+          return;
+        }
+
         const res = await fetch(`/api/boxes/by-token/${token}`);
         if (!res.ok) throw new Error("Token de box inválido");
         const data = (await res.json()) as { box: { id: string } };
+        setAreaBoxes(null);
+        setAreaNombre(null);
         setBoxId(data.box.id);
         await refresh(data.box.id);
         setError(null);
@@ -105,12 +135,11 @@ export function App() {
     })();
   }, [token, refresh]);
 
-  // Live: colas se actualizan solas cuando alguien saca turno en el POS
   useEffect(() => {
     if (!boxId || bootFailed) return;
     const tick = () => {
       void refresh(boxId).catch(() => {
-        /* silencioso: el próximo tick reintenta */
+        /* silencioso */
       });
     };
     const id = window.setInterval(tick, 2000);
@@ -124,9 +153,23 @@ export function App() {
     };
   }, [boxId, bootFailed, refresh]);
 
+  async function selectBox(id: string) {
+    if (id === boxId || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      setBoxId(id);
+      await refresh(id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function action(
     path: string,
-    body?: unknown,
+    body?: Record<string, unknown>,
     method: "POST" | "PATCH" = "POST",
   ) {
     if (!boxId || busy) return;
@@ -134,37 +177,28 @@ export function App() {
     setError(null);
     setInfo(null);
     try {
-      const headers: Record<string, string> = { ...authHeaders };
-      const payload = body === undefined ? undefined : JSON.stringify(body);
-      if (payload !== undefined) {
-        headers["content-type"] = "application/json";
-      }
       const res = await fetch(`/api/boxes/${boxId}/${path}`, {
         method,
-        headers,
-        body: payload,
+        headers: {
+          ...authHeaders,
+          ...(body ? { "content-type": "application/json" } : {}),
+        },
+        body: body ? JSON.stringify(body) : undefined,
       });
       if (!res.ok) {
-        const data = (await res.json().catch(() => null)) as {
+        const errBody = (await res.json().catch(() => null)) as {
           error?: { message?: string };
-          message?: string;
         } | null;
-        throw new Error(
-          data?.error?.message ?? data?.message ?? "Acción fallida",
-        );
+        throw new Error(errBody?.error?.message ?? `Error ${res.status}`);
       }
-      const data = (await res.json().catch(() => null)) as {
-        turno?: Turno | null;
-      } | null;
       if (
         (path === "llamar-siguiente" || path === "volver-a-llamar") &&
-        data &&
-        data.turno == null
+        estado
       ) {
         setInfo(
           path === "llamar-siguiente"
-            ? "No hay turnos en espera"
-            : "No hay turno llamado para repetir",
+            ? `Llamado en ${estado.box.nombre}`
+            : "Rellamado",
         );
       }
       await refresh(boxId);
@@ -175,7 +209,7 @@ export function App() {
     }
   }
 
-  if (!estado && !error) {
+  if (!bootFailed && (!boxId || !estado)) {
     return (
       <div className="ll-shell">
         <p>Cargando llamador…</p>
@@ -206,6 +240,9 @@ export function App() {
   }
 
   const actual = estado.turnoActual;
+  const titulo = isArea
+    ? `${areaNombre ?? "Extracción"} · ${estado.box.nombre}`
+    : estado.box.nombre;
 
   return (
     <div className="ll-shell">
@@ -215,11 +252,30 @@ export function App() {
             src="/brand/logo-lbc-white.png"
             alt="Laboratorio Bioquímico Central"
           />
-          <h1>{estado.box.nombre}</h1>
+          <h1>{titulo}</h1>
         </div>
       </div>
 
-      <InstallHint boxNombre={estado.box.nombre} />
+      <InstallHint boxNombre={titulo} />
+
+      {isArea && areaBoxes ? (
+        <section className="ll-box-pick" aria-label="Elegir box">
+          <div className="ll-box-pick-label">Llamar en</div>
+          <div className="ll-box-pick-grid">
+            {areaBoxes.map((b) => (
+              <button
+                key={b.id}
+                type="button"
+                className={`ll-btn${b.id === boxId ? " primary" : ""}`}
+                disabled={busy}
+                onClick={() => void selectBox(b.id)}
+              >
+                {b.nombre}
+              </button>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       {error ? <div className="ll-error" role="alert">{error}</div> : null}
       {info ? <div className="ll-info" role="status">{info}</div> : null}
@@ -231,7 +287,9 @@ export function App() {
           <div className="label">{actual.apellido}</div>
         ) : null}
         <div className="label">
-          {actual ? "En atención / llamado" : "Sin llamado"}
+          {actual
+            ? `En ${estado.box.nombre}`
+            : "Sin llamado — elegí box y llamá"}
         </div>
       </section>
 
@@ -243,6 +301,7 @@ export function App() {
           onClick={() => void action("llamar-siguiente")}
         >
           Llamar siguiente
+          {isArea ? ` → ${estado.box.nombre}` : ""}
         </button>
         <button
           type="button"

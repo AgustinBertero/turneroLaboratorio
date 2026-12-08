@@ -132,8 +132,10 @@ export function App() {
               disabled={busyId !== null}
               onClick={() => void emitir(f.id)}
             >
-              <span className="fila-letra">{f.letra}</span>
-              <span className="fila-nombre">{f.nombre}</span>
+              <span className="fila-main">
+                <span className="fila-letra">{f.letra}</span>
+                <span className="fila-nombre">{f.nombre}</span>
+              </span>
               <span className="fila-meta">
                 {f.esperando === 0
                   ? "Sin espera"

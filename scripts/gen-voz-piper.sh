@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
 # Genera web/public/voz/*.wav con Piper (TTS offline, es-AR).
-# Uso (en PC de desarrollo, no hace falta en el POS día a día):
-#   ./scripts/gen-voz-piper.sh
-# Requiere: piper en PATH (pipx/venv) o PIPER=/ruta/al/piper
+# Uso: PIPER=/ruta/piper ./scripts/gen-voz-piper.sh
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -12,12 +10,11 @@ MODEL_NAME="es_AR-daniela-high"
 MODEL="${CACHE}/${MODEL_NAME}.onnx"
 MODEL_JSON="${MODEL}.json"
 BASE_URL="https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/es/es_AR/daniela/high"
-# Más lento = letras cortas más inteligibles en TV
-LENGTH_SCALE="${PIPER_LENGTH_SCALE:-1.35}"
+LENGTH_SCALE="${PIPER_LENGTH_SCALE:-1.3}"
 
 PIPER_BIN="${PIPER:-piper}"
 if ! command -v "$PIPER_BIN" >/dev/null 2>&1; then
-  echo "No hay 'piper' en PATH. Instalación rápida:" >&2
+  echo "No hay 'piper' en PATH." >&2
   echo "  python3 -m venv /tmp/piper-venv && /tmp/piper-venv/bin/pip install piper-tts" >&2
   echo "  export PIPER=/tmp/piper-venv/bin/piper" >&2
   exit 1
@@ -45,16 +42,15 @@ say() {
 
 echo "Generando en ${OUT}"
 
-# "letra X" evita monosílabos ininteligibles (sobre todo A/E)
-say A "letra a" 1.45
-say B "letra be" 1.4
-say C "letra ce" 1.4
-say D "letra de" 1.4
-say E "letra e" 1.45
-say P "letra pe" 1.4
-say R "letra erre" 1.4
+# Alfabeto radio: la letra suelta no se entiende en TV
+say A "a de Argentina" 1.35
+say B "be de Buenos Aires" 1.35
+say C "ce de Cordoba" 1.35
+say D "de de Delta" 1.35
+say E "e de Eco" 1.35
+say P "pe de Pedro" 1.35
+say R "erre de Rosa" 1.35
 
-# Dígitos (ya se entienden; un poco más lento en TV)
 say 0 "cero"
 say 1 "uno"
 say 2 "dos"
@@ -66,9 +62,8 @@ say 7 "siete"
 say 8 "ocho"
 say 9 "nueve"
 
-say box "pase a box" 1.25
+# Solo "box"; el dígito viene después → "box … dos"
+say box "box" 1.4
 
-echo "Listo. Fragmentos:"
+echo "Listo."
 ls -la "$OUT"/*.wav | awk '{print $5, $9}'
-echo
-echo "Tip: bump CACHE en web/public/sw-sala.js si la TV cacheó WAV viejos."

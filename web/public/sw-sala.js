@@ -1,5 +1,5 @@
 /* Service Worker sala: cache de audios de voz para LAN inestable */
-const CACHE = "lbc-sala-voz-v3";
+const CACHE = "lbc-sala-voz-v4";
 const PRECACHE = [
   "/voz/A.wav",
   "/voz/B.wav",

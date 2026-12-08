@@ -1,0 +1,51 @@
+# DEPLOY — P156 (etapa 8, mínimo)
+
+POS: Ubuntu 26.04.1 en VYSE P156. Usuario demo lab: `laboratorio-bioqu-mico-central`.  
+App: `~/apps/turnos`. Impresora: **ICOD T58K2** → `/dev/lp0` (paralelo).
+
+## Una vez (código)
+
+```bash
+cd ~/apps/turnos
+git pull
+npm install
+npm run build
+```
+
+## Permanente: servicio + permisos lp
+
+```bash
+cd ~/apps/turnos
+sudo bash deploy/install-pos.sh
+```
+
+Verificar:
+
+```bash
+systemctl status turnos
+journalctl -u turnos -n 30 --no-pager
+# debe decir: printer=usb
+curl -s http://127.0.0.1:8787/turnero/ | head
+```
+
+Parar manual `npm start` si quedó otra terminal abierta (`Ctrl+C`).
+
+## Actualizar app
+
+```bash
+cd ~/apps/turnos
+git pull
+npm install
+npm run build
+sudo systemctl restart turnos
+```
+
+## Kiosk Chromium (siguiente)
+
+Autologin + Chromium a `http://127.0.0.1:8787/turnero/` — pendiente etapa kiosk.
+
+## Notas
+
+- `.env` en disco **no** lo lee Node hoy; el servicio systemd inyecta `PRINTER_*`.
+- Sin cuchilla: ticket con márgenes tear-off.
+- MAC Ethernet para DHCP fijo: ver bitácora `HARDWARE-CHECK.md`.

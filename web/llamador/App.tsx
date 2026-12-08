@@ -288,8 +288,12 @@ export function App() {
         ) : null}
         <div className="label">
           {actual
-            ? `En ${estado.box.nombre}`
-            : "Sin llamado — elegí box y llamá"}
+            ? isArea
+              ? `En ${estado.box.nombre}`
+              : "En atención / llamado"
+            : isArea
+              ? "Sin llamado — elegí box y llamá"
+              : "Sin llamado"}
         </div>
       </section>
 

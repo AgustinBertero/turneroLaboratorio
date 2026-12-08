@@ -90,6 +90,25 @@ export function App() {
     })();
   }, [token, refresh]);
 
+  // Live: colas se actualizan solas cuando alguien saca turno en el POS
+  useEffect(() => {
+    if (!boxId || bootFailed) return;
+    const tick = () => {
+      void refresh(boxId).catch(() => {
+        /* silencioso: el próximo tick reintenta */
+      });
+    };
+    const id = window.setInterval(tick, 2000);
+    const onVis = () => {
+      if (document.visibilityState === "visible") tick();
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, [boxId, bootFailed, refresh]);
+
   async function action(
     path: string,
     body?: unknown,

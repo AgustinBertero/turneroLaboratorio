@@ -46,3 +46,29 @@ button {
   outline: 3px solid var(--brand);
   outline-offset: 3px;
 }
+
+.bertium-credit {
+  margin: 0;
+  margin-top: auto;
+  padding-top: 0.5rem;
+  font-size: 0.8rem;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+  color: var(--grey);
+  text-align: center;
+}
+
+.bertium-credit a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  text-decoration-thickness: 1px;
+}
+
+.bertium-credit a:hover {
+  color: var(--ink);
+}
+
+.bertium-credit a:focus-visible {
+  outline-offset: 2px;
+}

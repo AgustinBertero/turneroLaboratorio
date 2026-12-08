@@ -112,3 +112,17 @@
   font-size: 0.85rem;
   color: #9aa39a;
 }
+
+.sala .bertium-credit {
+  position: fixed;
+  left: 1rem;
+  bottom: 1rem;
+  margin: 0;
+  padding: 0;
+  color: #6e786e;
+  font-size: 0.75rem;
+}
+
+.sala .bertium-credit a:hover {
+  color: #c8d0c8;
+}

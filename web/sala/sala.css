@@ -162,12 +162,13 @@
   line-height: 1.2;
 }
 
-.sala-reciente .ap {
+.sala-reciente .bx {
   font-weight: 700;
   color: var(--ink);
 }
 
-.sala-reciente .bx {
+.sala-reciente .ap {
+  font-weight: 600;
   color: var(--grey);
 }
 

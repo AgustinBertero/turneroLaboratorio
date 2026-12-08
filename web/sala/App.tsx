@@ -150,10 +150,10 @@ export function App() {
                 >
                   <div className="n">{r.numeroPublico}</div>
                   <div className="meta">
+                    <span className="bx">{r.boxNombre}</span>
                     {r.apellido ? (
                       <span className="ap">{r.apellido}</span>
                     ) : null}
-                    <span className="bx">{r.boxNombre}</span>
                   </div>
                 </li>
               ))}

@@ -1,12 +1,12 @@
-/* Sala — mismo mundo claro LBC que turnero/llamador (Operate TV). */
+/* Sala TV — actual gigante + columna Anteriores a la vista + ads. */
 
 .sala {
   min-height: 100%;
   height: 100%;
   display: grid;
-  grid-template-rows: auto 1fr auto auto;
-  padding: 1.25rem 1.75rem 2.5rem;
-  gap: 1rem;
+  grid-template-rows: auto 1fr;
+  padding: 1rem 1.35rem 2.35rem;
+  gap: 0.85rem;
   background: var(--bg);
   color: var(--ink);
   box-sizing: border-box;
@@ -15,19 +15,20 @@
 .sala-brand {
   display: flex;
   align-items: center;
-  gap: 0.85rem;
+  gap: 0.75rem;
+  flex-shrink: 0;
 }
 
 .sala-brand img {
-  height: 52px;
+  height: 48px;
   background: var(--surface);
-  padding: 0.35rem 0.55rem;
+  padding: 0.3rem 0.5rem;
   border: 1px solid var(--border);
   border-radius: 8px;
 }
 
 .sala-brand strong {
-  font-size: 1.35rem;
+  font-size: 1.25rem;
   letter-spacing: -0.02em;
   color: var(--ink);
 }
@@ -35,8 +36,8 @@
 .sala-body {
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(14rem, 0.9fr);
-  gap: 1.25rem;
+  grid-template-columns: minmax(0, 1.35fr) minmax(16rem, 0.95fr) minmax(12rem, 0.75fr);
+  gap: 0.9rem;
   align-items: stretch;
 }
 
@@ -46,39 +47,137 @@
   align-items: center;
   justify-content: center;
   text-align: center;
-  gap: 0.45rem;
-  border: 1px solid var(--border);
+  gap: 0.4rem;
+  border: 2px solid var(--brand);
   border-radius: 16px;
   background: var(--surface);
-  padding: 1.5rem 1rem;
+  padding: 1.25rem 1rem;
+  min-height: 0;
 }
 
 .sala-label {
   color: var(--grey);
-  font-size: 1.35rem;
+  font-size: clamp(1.1rem, 2.2vh, 1.35rem);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
 }
 
 .sala-numero {
-  font-size: clamp(4rem, 14vw, 9rem);
+  font-size: clamp(4.5rem, 16vw, 9.5rem);
   font-weight: 700;
   color: var(--brand);
   letter-spacing: -0.04em;
-  line-height: 1;
+  line-height: 0.95;
 }
 
 .sala-apellido {
-  font-size: clamp(1.4rem, 3.5vw, 2.4rem);
+  font-size: clamp(1.5rem, 3.8vw, 2.6rem);
   font-weight: 700;
-  margin-top: 0.35rem;
+  margin-top: 0.25rem;
   color: var(--ink);
 }
 
 .sala-box {
-  font-size: clamp(1.45rem, 3.5vw, 2.4rem);
+  font-size: clamp(1.35rem, 3.2vw, 2.35rem);
   font-weight: 700;
   max-width: 22ch;
   line-height: 1.2;
   color: var(--ink);
+}
+
+/* Columna Anteriores — misma altura que el llamado actual */
+.sala-recientes {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  padding: 0.75rem 0.8rem;
+  overflow: hidden;
+}
+
+.sala-recientes-head {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  padding: 0 0.15rem 0.25rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.sala-recientes-head h2 {
+  margin: 0;
+  font-size: clamp(1.15rem, 2.4vh, 1.45rem);
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.sala-recientes-head span {
+  font-size: 0.9rem;
+  color: var(--grey);
+}
+
+.sala-recientes-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  overflow: hidden;
+}
+
+.sala-reciente {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.15rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0.55rem 0.75rem;
+  background: color-mix(in srgb, var(--bg) 65%, white);
+}
+
+.sala-reciente .n {
+  font-size: clamp(1.75rem, 5.5vh, 3rem);
+  font-weight: 700;
+  color: var(--brand);
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.sala-reciente .meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.65rem;
+  align-items: baseline;
+  font-size: clamp(0.95rem, 2vh, 1.2rem);
+  line-height: 1.2;
+}
+
+.sala-reciente .ap {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.sala-reciente .bx {
+  color: var(--grey);
+}
+
+.sala-recientes-empty-msg {
+  margin: auto 0;
+  padding: 0.75rem;
+  text-align: center;
+  color: var(--grey);
+  font-size: 1rem;
+  line-height: 1.35;
 }
 
 .sala-ads {
@@ -89,7 +188,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 12rem;
+  min-height: 0;
 }
 
 .sala-ads-img {
@@ -105,47 +204,18 @@
   align-items: center;
   justify-content: center;
   gap: 0.75rem;
-  padding: 1.25rem;
+  padding: 1rem;
   text-align: center;
   color: var(--grey);
-  font-size: 0.95rem;
+  font-size: 0.9rem;
 }
 
 .sala-ads-placeholder img {
-  height: 72px;
+  height: 64px;
   background: var(--surface);
-  padding: 0.4rem 0.55rem;
+  padding: 0.35rem 0.5rem;
   border: 1px solid var(--border);
   border-radius: 8px;
-}
-
-.sala-recientes {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.75rem;
-  min-height: 4.5rem;
-}
-
-.sala-recientes-empty {
-  border: 0;
-  min-height: 0.5rem;
-}
-
-.sala-reciente {
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 0.85rem;
-  background: var(--surface);
-}
-
-.sala-reciente .n {
-  font-size: 1.6rem;
-  font-weight: 700;
-  color: var(--brand);
-}
-
-.sala-reciente .b {
-  color: var(--grey);
 }
 
 .sala-unlock {
@@ -214,15 +284,31 @@
   pointer-events: none;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1100px) {
   .sala-body {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1.2fr) minmax(14rem, 1fr);
     grid-template-rows: 1fr auto;
   }
 
   .sala-ads {
-    min-height: 10rem;
-    max-height: 12rem;
+    grid-column: 1 / -1;
+    min-height: 9rem;
+    max-height: 11rem;
+  }
+}
+
+@media (max-width: 720px) {
+  .sala-body {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(14rem, 1fr) auto;
+  }
+
+  .sala-main {
+    min-height: 12rem;
+  }
+
+  .sala-ads {
+    max-height: 10rem;
   }
 }
 

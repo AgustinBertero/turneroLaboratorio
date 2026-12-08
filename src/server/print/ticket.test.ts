@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   TICKET_FEED_BOTTOM_LINES,
   TICKET_FEED_TOP_LINES,
+  TICKET_NUMERO_SIZE,
   buildTicketEscPos,
   type TicketData,
 } from "./ticket.js";
@@ -27,17 +28,29 @@ function countTrailingNewlines(buf: Buffer): number {
 }
 
 describe("buildTicketEscPos", () => {
-  it("snapshot ticket a 32 columnas con numero doble alto/ancho", () => {
+  it("snapshot ticket a 32 columnas con numero grande", () => {
     const bytes = buildTicketEscPos(sample, 32);
     expect(Buffer.from(bytes).toString("hex")).toMatchSnapshot();
-    // GS ! 0x11 = double height + double width
-    expect(Buffer.from(bytes).includes(Buffer.from([0x1d, 0x21, 0x11]))).toBe(true);
+    expect(
+      Buffer.from(bytes).includes(Buffer.from([0x1d, 0x21, TICKET_NUMERO_SIZE])),
+    ).toBe(true);
   });
 
   it("snapshot ticket a 48 columnas (config de ancho)", () => {
     const bytes = buildTicketEscPos(sample, 48);
     expect(Buffer.from(bytes).toString("hex")).toMatchSnapshot();
-    expect(Buffer.from(bytes).includes(Buffer.from([0x1d, 0x21, 0x11]))).toBe(true);
+    expect(
+      Buffer.from(bytes).includes(Buffer.from([0x1d, 0x21, TICKET_NUMERO_SIZE])),
+    ).toBe(true);
+  });
+
+  it("numero tipo A-011 entra a 5x en 32 columnas", () => {
+    const bytes = buildTicketEscPos({ ...sample, numeroPublico: "A-011" }, 32);
+    const text = Buffer.from(bytes).toString("latin1");
+    expect(text).toContain("A-011");
+    expect(Buffer.from(bytes).includes(Buffer.from([0x1d, 0x21, 0x11]))).toBe(
+      false,
+    );
   });
 
   it("deja margen arriba/abajo para corte manual y no envia cut", () => {

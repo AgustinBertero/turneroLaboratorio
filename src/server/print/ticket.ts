@@ -17,6 +17,8 @@ const GS = 0x1d;
 /** P156 ICOD T58K2: sin cuchilla — margen para que el cliente rasgue sin comerse el texto. */
 export const TICKET_FEED_TOP_LINES = 3;
 export const TICKET_FEED_BOTTOM_LINES = 6;
+/** GS ! n — 5× ancho y 5× alto (A-011 cabe en 58 mm / 32 cols). */
+export const TICKET_NUMERO_SIZE = 0x44;
 
 function encodeAscii(text: string): Uint8Array {
   // ESC/POS tickets: ASCII/latin1 safe chars; strip accents for printer reliability.
@@ -98,9 +100,10 @@ export function buildTicketEscPos(
   }
 
   push(encodeAscii("\n"));
-  // GS ! 0x11 double height + double width (16 chars useful on 32-col)
-  push(GS, 0x21, 0x11);
-  push(encodeAscii(data.numeroPublico.slice(0, columns === 32 ? 16 : 24) + "\n"));
+  // GS ! — numero bien grande (5x); ~6 chars útiles en 32 cols
+  push(GS, 0x21, TICKET_NUMERO_SIZE);
+  const maxNumeroChars = columns === 32 ? 6 : 9;
+  push(encodeAscii(data.numeroPublico.slice(0, maxNumeroChars) + "\n"));
   // normal size
   push(GS, 0x21, 0x00);
 

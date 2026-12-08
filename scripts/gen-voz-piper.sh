@@ -52,8 +52,9 @@ say P "pe de Pedro" 1.35
 say R "erre de Rosa" 1.35
 
 say 0 "cero"
-say 1 "uno"
-say 2 "dos"
+# "uno"/"dos" solos suenan a "los" en parlantes TV
+say 1 "el uno" 1.5
+say 2 "el dos" 1.5
 say 3 "tres"
 say 4 "cuatro"
 say 5 "cinco"
@@ -62,8 +63,8 @@ say 7 "siete"
 say 8 "ocho"
 say 9 "nueve"
 
-# Solo "box"; el dígito viene después → "box … dos"
-say box "box" 1.4
+# Después viene el dígito → "box numero … el dos"
+say box "box numero" 1.35
 
 echo "Listo."
 ls -la "$OUT"/*.wav | awk '{print $5, $9}'

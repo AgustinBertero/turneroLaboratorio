@@ -1,11 +1,8 @@
-/** Crédito discreto — no compite con LBC. */
+/** Crédito discreto — texto plano (no clickeable en táctil). */
 export function BertiumCredit({ className = "" }: { className?: string }) {
   return (
-    <p className={`bertium-credit ${className}`.trim()}>
-      Desarrollado por{" "}
-      <a href="https://bertium.net/" target="_blank" rel="noopener noreferrer">
-        Bertium
-      </a>
+    <p className={`bertium-credit ${className}`.trim()} aria-hidden="true">
+      Desarrollado por Bertium
     </p>
   );
 }

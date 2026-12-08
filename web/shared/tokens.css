@@ -56,19 +56,6 @@ button {
   letter-spacing: 0.01em;
   color: var(--grey);
   text-align: center;
-}
-
-.bertium-credit a {
-  color: inherit;
-  text-decoration: underline;
-  text-underline-offset: 0.15em;
-  text-decoration-thickness: 1px;
-}
-
-.bertium-credit a:hover {
-  color: var(--ink);
-}
-
-.bertium-credit a:focus-visible {
-  outline-offset: 2px;
+  pointer-events: none;
+  user-select: none;
 }

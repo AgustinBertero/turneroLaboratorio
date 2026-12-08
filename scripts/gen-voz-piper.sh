@@ -12,6 +12,8 @@ MODEL_NAME="es_AR-daniela-high"
 MODEL="${CACHE}/${MODEL_NAME}.onnx"
 MODEL_JSON="${MODEL}.json"
 BASE_URL="https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/es/es_AR/daniela/high"
+# Más lento = letras cortas más inteligibles en TV
+LENGTH_SCALE="${PIPER_LENGTH_SCALE:-1.35}"
 
 PIPER_BIN="${PIPER:-piper}"
 if ! command -v "$PIPER_BIN" >/dev/null 2>&1; then
@@ -32,25 +34,27 @@ fi
 say() {
   local file="$1"
   local text="$2"
-  echo "  ${file}.wav ← «${text}»"
+  local scale="${3:-$LENGTH_SCALE}"
+  echo "  ${file}.wav ← «${text}» (scale ${scale})"
   printf '%s' "$text" | "$PIPER_BIN" \
     --model "$MODEL" \
     --config "$MODEL_JSON" \
+    --length-scale "$scale" \
     --output_file "${OUT}/${file}.wav"
 }
 
 echo "Generando en ${OUT}"
 
-# Letras de filas + extras usados en demos
-say A "a"
-say B "be"
-say C "ce"
-say D "de"
-say E "e"
-say P "pe"
-say R "erre"
+# "letra X" evita monosílabos ininteligibles (sobre todo A/E)
+say A "letra a" 1.45
+say B "letra be" 1.4
+say C "letra ce" 1.4
+say D "letra de" 1.4
+say E "letra e" 1.45
+say P "letra pe" 1.4
+say R "letra erre" 1.4
 
-# Dígitos
+# Dígitos (ya se entienden; un poco más lento en TV)
 say 0 "cero"
 say 1 "uno"
 say 2 "dos"
@@ -62,10 +66,9 @@ say 7 "siete"
 say 8 "ocho"
 say 9 "nueve"
 
-# Conector hacia el box
-say box "pase a box"
+say box "pase a box" 1.25
 
 echo "Listo. Fragmentos:"
 ls -la "$OUT"/*.wav | awk '{print $5, $9}'
 echo
-echo "Tip: en sala, regenerá el service worker (cache lbc-sala-voz-v*) si la TV cacheó pits viejos."
+echo "Tip: bump CACHE en web/public/sw-sala.js si la TV cacheó WAV viejos."

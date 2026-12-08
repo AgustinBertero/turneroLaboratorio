@@ -20,11 +20,33 @@ async function loadBuffer(
   }
 }
 
+async function playUrl(ctx: AudioContext, url: string): Promise<void> {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`audio_http_${res.status}`);
+  const buf = await res.arrayBuffer();
+  const decoded = await ctx.decodeAudioData(buf.slice(0));
+  const src = ctx.createBufferSource();
+  src.buffer = decoded;
+  src.connect(ctx.destination);
+  src.start();
+}
+
+/** Preferir un solo WAV del POS; fallback a fragmentos locales. */
 export async function playTurnoAnnouncement(
   ctx: AudioContext,
   numeroPublico: string,
   boxNombre: string,
+  audioUrl?: string | null,
 ): Promise<void> {
+  if (audioUrl) {
+    try {
+      await playUrl(ctx, audioUrl);
+      return;
+    } catch {
+      // sigue con fragmentos
+    }
+  }
+
   const frags = buildAudioSequence(numeroPublico, boxNombre);
   let t = ctx.currentTime + 0.05;
   for (const frag of frags) {
@@ -34,7 +56,6 @@ export async function playTurnoAnnouncement(
     src.buffer = buffer;
     src.connect(ctx.destination);
     src.start(t);
-    // Pausa entre clips: sin esto "letra a"+"cero" se come la a
     t += buffer.duration + 0.22;
   }
 }

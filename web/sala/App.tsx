@@ -87,6 +87,7 @@ export function App() {
       audioCtx.current,
       snap.actual.numeroPublico,
       snap.actual.boxNombre,
+      snap.actual.audioUrl,
     );
   }, [snap, unlocked]);
 

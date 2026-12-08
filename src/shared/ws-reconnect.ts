@@ -6,6 +6,8 @@ export type SalaSnapshot = {
     apellido?: string | null;
     boxNombre: string;
     boxTipo: SalaBoxTipo;
+    /** Un solo WAV por llamado (generado en el POS). */
+    audioUrl?: string | null;
   } | null;
   recientes: Array<{
     numeroPublico: string;

@@ -31,6 +31,7 @@ export class SalaHub {
     apellido?: string | null;
     boxNombre: string;
     boxTipo?: "secretaria" | "extraccion";
+    audioUrl?: string | null;
   }) {
     this.broadcast({ type: "turno.llamado", ...payload });
   }

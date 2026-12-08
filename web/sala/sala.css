@@ -118,10 +118,9 @@
 
 .sala-recientes-head h2 {
   margin: 0;
-  font-size: clamp(1.15rem, 2.6vh, 1.75rem);
+  font-size: clamp(1.25rem, 2.8vh, 1.85rem);
   font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  letter-spacing: -0.02em;
   color: var(--ink);
 }
 

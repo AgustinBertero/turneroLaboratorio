@@ -2,180 +2,193 @@
 <html lang="es">
 <head>
   <meta charset="utf-8" />
-  <title>Manual — Sistema de turnos LBC</title>
+  <title>Manual — Sistema de turnos LBC (estado actual)</title>
   <style>
-    @page { size: A4; margin: 18mm 16mm; }
+    @page { size: A4; margin: 14mm 12mm; }
     body {
       font-family: "Segoe UI", system-ui, sans-serif;
       color: #121512;
       line-height: 1.45;
-      font-size: 11pt;
+      font-size: 10.5pt;
     }
-    h1 { color: #008838; font-size: 22pt; margin: 0 0 0.4em; letter-spacing: -0.02em; }
-    h2 { color: #008838; font-size: 14pt; margin: 1.4em 0 0.45em; border-bottom: 1px solid #d0d5d0; padding-bottom: 0.2em; }
-    h3 { font-size: 12pt; margin: 1em 0 0.35em; }
-    .meta { color: #666; font-size: 10pt; margin-bottom: 1.5em; }
-    code, .url { font-family: ui-monospace, monospace; font-size: 9.5pt; background: #f4f6f4; padding: 0.1em 0.35em; border-radius: 3px; }
-    table { width: 100%; border-collapse: collapse; margin: 0.6em 0 1em; font-size: 10pt; }
-    th, td { border: 1px solid #d0d5d0; padding: 0.4em 0.5em; text-align: left; vertical-align: top; }
+    h1 { color: #008838; font-size: 20pt; margin: 0 0 0.35em; letter-spacing: -0.02em; }
+    h2 { color: #008838; font-size: 13pt; margin: 1.25em 0 0.4em; border-bottom: 1px solid #d0d5d0; padding-bottom: 0.15em; page-break-after: avoid; }
+    h3 { font-size: 11pt; margin: 0.9em 0 0.3em; page-break-after: avoid; }
+    .meta { color: #666; font-size: 9.5pt; margin-bottom: 1.2em; }
+    code, .url { font-family: ui-monospace, monospace; font-size: 9pt; background: #f4f6f4; padding: 0.1em 0.35em; border-radius: 3px; }
+    table { width: 100%; border-collapse: collapse; margin: 0.5em 0 0.9em; font-size: 9.5pt; }
+    th, td { border: 1px solid #d0d5d0; padding: 0.35em 0.45em; text-align: left; vertical-align: top; }
     th { background: #eef5ef; }
-    ul { margin: 0.3em 0 0.8em; padding-left: 1.2em; }
-    li { margin: 0.2em 0; }
-    .box { border: 1px solid #d0d5d0; border-radius: 8px; padding: 0.7em 0.9em; margin: 0.7em 0; background: #fafcfa; }
-    .foot { margin-top: 2em; font-size: 9pt; color: #666; }
+    ul, ol { margin: 0.25em 0 0.7em; padding-left: 1.15em; }
+    li { margin: 0.18em 0; }
+    .box { border: 1px solid #d0d5d0; border-radius: 8px; padding: 0.65em 0.8em; margin: 0.6em 0; background: #fafcfa; }
+    .shot { margin: 0.6em 0 1em; page-break-inside: avoid; }
+    .shot img {
+      width: 100%;
+      max-height: 280px;
+      object-fit: contain;
+      object-position: top;
+      border: 1px solid #d0d5d0;
+      border-radius: 6px;
+      background: #fff;
+    }
+    .shot.phone img { max-width: 280px; max-height: 420px; display: block; margin: 0 auto; }
+    .shot .cap { font-size: 9pt; color: #555; margin-top: 0.35em; text-align: center; }
+    .ask { background: #fff8e8; border: 1px solid #e6d4a8; border-radius: 8px; padding: 0.7em 0.85em; margin: 1em 0; }
+    .foot { margin-top: 1.5em; font-size: 8.5pt; color: #666; }
     strong { font-weight: 650; }
   </style>
 </head>
 <body>
   <h1>Sistema de turnos — Laboratorio Bioquímico Central</h1>
   <p class="meta">
-    Manual de uso operativo · Bertium · Offline-first (el all-in-one de recepción es la fuente de verdad).<br />
-    Documento generado para capacitación en mostrador, boxes y sala de espera.
+    Manual operativo · estado actual · Bertium · Offline-first (all-in-one P156 = fuente de verdad).<br />
+    Para revisión del lab: flujo + capturas. Comentarios / pedidos de cambio al final.
   </p>
 
-  <h2>1. Qué es y qué no necesita</h2>
+  <h2>1. Qué es</h2>
   <p>
-    El sistema emite turnos en recepción, imprime el ticket térmico, permite llamar desde secretaría y extracción,
-    y muestra el llamado en la TV de la sala. <strong>No depende de internet</strong> para funcionar:
-    necesita que el POS (all-in-one), los celulares/PCs de boxes y la TV estén en la <strong>misma red local del laboratorio</strong>
-    (cable o wifi del lab). Si se corta la fibra, el laboratorio sigue operando.
+    Emite turnos en recepción (ticket térmico), llama desde secretaría y extracción,
+    y muestra el llamado en las TVs de sala. <strong>No necesita internet</strong>:
+    POS, celulares y TVs en la misma red local del laboratorio.
   </p>
 
-  <h2>2. Piezas del sistema</h2>
+  <h2>2. Piezas</h2>
   <table>
-    <thead>
-      <tr><th>Pieza</th><th>Dónde</th><th>Para qué</th></tr>
-    </thead>
+    <thead><tr><th>Pieza</th><th>Dónde</th><th>Para qué</th></tr></thead>
     <tbody>
-      <tr>
-        <td>All-in-one VYSE P156</td>
-        <td>Recepción</td>
-        <td>Servidor + turnero táctil + impresora 58&nbsp;mm</td>
-      </tr>
-      <tr>
-        <td>Llamadores</td>
-        <td>Celular/PC de cada box</td>
-        <td>Llamar, apellido, enviar a extracción</td>
-      </tr>
-      <tr>
-        <td>Sala</td>
-        <td>Smart TV + stick Android</td>
-        <td>Número, apellido, box + voz</td>
-      </tr>
-      <tr>
-        <td>Admin</td>
-        <td>PC/celular con PIN</td>
-        <td>Configuración, filas, boxes, backups</td>
-      </tr>
+      <tr><td>All-in-one VYSE P156</td><td>Recepción</td><td>Servidor + turnero + impresora 58&nbsp;mm</td></tr>
+      <tr><td>Llamadores</td><td>Celular / tablet</td><td>Secretaría (1 URL por box) · Extracción (1 URL de área)</td></tr>
+      <tr><td>Sala</td><td>Smart TV + stick</td><td>Número + apellido + box · sonido de aviso (chime)</td></tr>
+      <tr><td>Admin</td><td>PC/celular + PIN</td><td>Config, filas, boxes, stats, backup local</td></tr>
     </tbody>
   </table>
 
-  <h2>3. URLs (reemplazar IP)</h2>
-  <p>En el lab usá la IP fija del POS (ej. reserva DHCP). Ejemplo de casa: <code>192.168.1.41</code>.</p>
+  <h2>3. URLs (reemplazar IP del POS)</h2>
+  <p>Ejemplo casa/lab: <code>192.168.1.41</code>. Puerto <code>8787</code>.</p>
   <table>
     <thead><tr><th>Pantalla</th><th>URL</th></tr></thead>
     <tbody>
       <tr><td>Turnero</td><td class="url">http://IP:8787/turnero/</td></tr>
-      <tr><td>Sala (ambas)</td><td class="url">http://IP:8787/sala/</td></tr>
-      <tr><td>Sala secretaría</td><td class="url">http://IP:8787/sala/secretaria/</td></tr>
-      <tr><td>Sala extracción</td><td class="url">http://IP:8787/sala/extraccion/</td></tr>
-      <tr><td>Admin (PIN demo 123456)</td><td class="url">http://IP:8787/admin/</td></tr>
+      <tr><td>Sala (ambas áreas)</td><td class="url">http://IP:8787/sala/</td></tr>
+      <tr><td>Sala solo secretaría</td><td class="url">http://IP:8787/sala/secretaria/</td></tr>
+      <tr><td>Sala solo extracción</td><td class="url">http://IP:8787/sala/extraccion/</td></tr>
       <tr><td>Secretaría 1–4</td><td class="url">http://IP:8787/llamador/demo-sec-1/ … demo-sec-4/</td></tr>
-      <tr><td>Extracción (área)</td><td class="url">http://IP:8787/llamador/demo-ext/ o /llamador/extraccion/</td></tr>
-      <tr><td>Extracción box suelto</td><td class="url">http://IP:8787/llamador/demo-ext-1/ … demo-ext-3/</td></tr>
+      <tr><td><strong>Extracción (área)</strong></td><td class="url">http://IP:8787/llamador/demo-ext/</td></tr>
+      <tr><td>Admin (PIN demo 123456)</td><td class="url">http://IP:8787/admin/</td></tr>
     </tbody>
   </table>
 
   <h2>4. Flujo del paciente (día a día)</h2>
   <ol>
-    <li><strong>Turnero:</strong> toca el trámite (A grupo PAMI/IOSE/Nobis/Municipalidad, B otras OS, C particulares, D consultas/retiros).</li>
-    <li>Sale el <strong>ticket</strong> por la impresora (sin corte automático: rasgar con margen).</li>
-    <li>Espera sentado mirando la <strong>TV de sala</strong>.</li>
-    <li><strong>Secretaría</strong> llama el turno → en sala aparece número (+ apellido si se cargó) y “Pase a Secretaría N”.</li>
-    <li>Tras la atención de ingreso, secretaría puede <strong>guardar apellido</strong> y <strong>enviar a extracción</strong> (mismo número de ticket).</li>
-    <li><strong>Extracción</strong> llama ese turno en su box → sala anuncia número + apellido + “Pase a Extracción N”.</li>
+    <li><strong>Turnero:</strong> toca el trámite (A PAMI/IOSE/Nobis/Municipalidad, B otras OS, C particulares, D consultas/retiros).</li>
+    <li>Sale el <strong>ticket</strong> (sin corte automático: rasgar con margen).</li>
+    <li>Espera mirando la <strong>TV de sala</strong>.</li>
+    <li><strong>Secretaría</strong> llama → sala muestra número (+ apellido) y “Pase a Secretaría N” + <em>ding</em>.</li>
+    <li>Secretaría puede <strong>guardar apellido</strong> y <strong>enviar a extracción</strong> (mismo número de ticket).</li>
+    <li><strong>Extracción</strong> (URL única): elige Extracción 1/2/3 y llama → sala “Pase a Extracción N” + <em>ding</em>.</li>
   </ol>
+  <p><strong>Números:</strong> reinician solos a las <strong>00:00</strong> (hora Córdoba), por fila (A-001 del martes ≠ del lunes).</p>
 
-  <h2>5. Llamador — secretaría</h2>
-  <div class="box">
-    <ul>
-      <li><strong>Llamar siguiente</strong> — toma el próximo de las filas de ese box.</li>
-      <li><strong>Volver a llamar</strong> — repite el anuncio del turno actual.</li>
-      <li><strong>Apellido</strong> — se guarda en el turno (SQLite local del POS) y se muestra en sala.</li>
-      <li><strong>Enviar a extracción</strong> — mueve el mismo número a la cola de extracción.</li>
-      <li>Las colas se <strong>actualizan solas</strong> cada ~2 s cuando alguien saca turno en recepción.</li>
-    </ul>
+  <h2>5. Turnero (recepción)</h2>
+  <div class="shot">
+    <img src="shots/turnero.png" alt="Turnero — cuatro trámites" />
+    <p class="cap">Pantalla táctil del P156: el paciente elige el trámite.</p>
   </div>
 
-  <h3>Acceso rápido en el celular (primera vez)</h3>
+  <h2>6. Llamador — secretaría</h2>
+  <div class="box">
+    <ul>
+      <li><strong>Llamar siguiente</strong> / Volver a llamar / Atendido / Ausente</li>
+      <li><strong>Apellido</strong> → se ve en sala</li>
+      <li><strong>Enviar a extracción</strong> → mismo número a la cola X</li>
+      <li>Colas se actualizan solas ~cada 2 s</li>
+    </ul>
+  </div>
+  <div class="shot phone">
+    <img src="shots/llamador-sec.png" alt="Llamador Secretaría 1" />
+    <p class="cap">Celular Secretaría 1 con turno A-003 · Bertero · Enviar a extracción.</p>
+  </div>
   <p>
-    El POS sirve por <strong>HTTP en la red local</strong>. En Android, Chrome
-    <strong>no permite “Instalar aplicación”</strong> sin HTTPS (error “No se puede instalar esta app”).
-    Eso es normal. Usá el atajo a la pantalla de inicio:
-  </p>
-  <ol>
-    <li>Abrí la URL de <em>tu</em> box (ej. <code>…/llamador/demo-sec-1/</code>) en la wifi del lab.</li>
-    <li><strong>Android Chrome:</strong> menú <em>⋮</em> → <em>Agregar a pantalla principal</em> / <em>Añadir a la pantalla de inicio</em>. <strong>No</strong> elijas “Instalar aplicación”.</li>
-    <li><strong>iPhone Safari:</strong> Compartir → <em>Agregar a inicio</em>.</li>
-    <li>Queda un ícono que abre directo tu box.</li>
-  </ol>
-  <p>Cada box tiene su propia URL: Secretaría 1 en el celular de Secretaría 1, etc.</p>
-
-  <h2>6. Llamador — extracción</h2>
-  <p>
-    URL de área: <code>/llamador/demo-ext/</code> (eligen Extracción 1/2/3 al llamar). Opcional: tokens sueltos <code>demo-ext-1</code> … <code>demo-ext-3</code>.
-    Atiende la cola de extracción (turnos ya enviados desde secretaría, mismo número público).
+    Primera vez en el celu (HTTP local): Chrome → <em>⋮</em> → <strong>Agregar a pantalla principal</strong>
+    (no “Instalar aplicación”: Android pide HTTPS).
   </p>
 
-  <h2>7. Sala (TV)</h2>
-  <ul>
-    <li>Abrir <code>/sala/</code> en el stick Android, wifi del lab.</li>
-    <li>Primera vez: tocar <strong>Tocá para iniciar anuncios</strong> (permiso de audio).</li>
-    <li>Si Android dice “sin conexión a internet” pero la página carga: <strong>ignorarlo</strong> — es la red local, no hace falta fibra.</li>
-    <li>Panel derecho: espacio para fotos del lab (<code>ads/manifest.json</code> en el servidor).</li>
-  </ul>
-
-  <h2>8. Turnero e impresora</h2>
-  <ul>
-    <li>Chromium en kiosk al encender el P156.</li>
-    <li>Impresora ICOD T58K2 por puerto paralelo <code>/dev/lp0</code> (no aparece como impresora de Windows).</li>
-    <li>Sin cuchilla: el ticket trae márgenes para rasgar a mano; número grande.</li>
-  </ul>
-
-  <h2>9. Operación recomendada del POS</h2>
-  <ul>
-    <li><strong>Días de atención:</strong> dejar prendido; pantalla siempre con las 4 opciones (sin suspender).</li>
-    <li><strong>Fin de semana / feriado:</strong> se puede apagar el equipo.</li>
-    <li>Reinicio típico ~40 s hasta el turnero (normal en este hardware).</li>
-  </ul>
-
-  <h2>10. Datos y backups</h2>
+  <h2>7. Llamador — extracción (URL única)</h2>
   <p>
-    Todo vive en el P156: base SQLite <code>data/turnos.sqlite</code> (apellido, estados, filas, boxes).
-    Backups locales automáticos en <code>data/backups/</code>. La nube, si existe después, solo replica — no origina turnos.
+    Una sola URL: <code>/llamador/demo-ext/</code> (también <code>/llamador/extraccion/</code>).
+    Arriba: botones <strong>Extracción 1 / 2 / 3</strong>. Se elige el box y después
+    <strong>Llamar siguiente → Extracción N</strong>. La sala muestra ese box.
+  </p>
+  <div class="shot phone">
+    <img src="shots/llamador-ext.png" alt="Llamador área extracción" />
+    <p class="cap">Área extracción: selector de box + botón de llamado.</p>
+  </div>
+
+  <h2>8. Sala (TV)</h2>
+  <ul>
+    <li>Dos TVs recomendadas: <code>/sala/secretaria/</code> y <code>/sala/extraccion/</code> (o <code>/sala/</code> para ambas).</li>
+    <li>Primera vez: <strong>Tocá para activar el sonido</strong> (permiso del navegador).</li>
+    <li>Al llamar: <strong>chime</strong> (ding-dong), sin voz hablada. El número se lee en pantalla.</li>
+    <li>Si Android dice “sin internet” pero la página carga: ignorar (red local).</li>
+  </ul>
+  <div class="shot">
+    <img src="shots/sala.png" alt="Sala mostrando A-003" />
+    <p class="cap">Sala en vivo: A-003 Bertero → Secretaría 1. Columna ÚLTIMOS LLAMADOS a la derecha.</p>
+  </div>
+  <div class="shot">
+    <img src="shots/sala-sec.png" alt="Sala filtrada secretaría" />
+    <p class="cap">Vista <code>/sala/secretaria/</code> (solo llamados de secretaría).</p>
+  </div>
+
+  <h2>9. Impresora y POS</h2>
+  <ul>
+    <li>ICOD T58K2 por <code>/dev/lp0</code> · sin cuchilla (márgenes para rasgar).</li>
+    <li>Días de atención: POS prendido, sin suspensión; fin de semana se puede apagar.</li>
+    <li>Boot ~40 s hasta el turnero (normal en este hardware).</li>
+  </ul>
+
+  <h2>10. Datos</h2>
+  <p>
+    Todo en el P156: SQLite <code>data/turnos.sqlite</code>. Backups locales en <code>data/backups/</code>.
+    Google Drive / nube: pendiente (réplica, nunca origina turnos).
   </p>
 
   <h2>11. Admin</h2>
-  <p>
-    <code>/admin/</code> con PIN (demo <code>123456</code> — cambiar en producción).
-    Permite ver estadísticas del día, configurar leyenda/marca, filas/boxes y disparar backup.
-  </p>
+  <p><code>/admin/</code> PIN demo <code>123456</code> (cambiar en producción). Stats, marca, filas/boxes, backup.</p>
+  <div class="shot">
+    <img src="shots/admin.png" alt="Admin PIN" />
+    <p class="cap">Entrada al panel admin.</p>
+  </div>
 
   <h2>12. Problemas frecuentes</h2>
   <table>
     <thead><tr><th>Síntoma</th><th>Qué revisar</th></tr></thead>
     <tbody>
-      <tr><td>Celular no abre el llamador</td><td>Misma wifi que el POS; no datos móviles; IP correcta</td></tr>
-      <tr><td>No imprime</td><td>Servicio <code>turnos</code> con <code>PRINTER_MODE=usb</code>; <code>/dev/lp0</code>; papel</td></tr>
-      <tr><td>Sala sin audio</td><td>Tocar “iniciar anuncios”; volumen TV</td></tr>
-      <tr><td>Cola del llamador vieja</td><td>Debe actualizarse sola; si no, recargar o revisar red</td></tr>
-      <tr><td>Turnero no abre al boot</td><td><code>systemctl status turnos</code>; autostart Chromium</td></tr>
+      <tr><td>Celular no abre llamador</td><td>Misma wifi; no datos móviles; IP correcta</td></tr>
+      <tr><td>No imprime</td><td><code>PRINTER_MODE=usb</code>; <code>/dev/lp0</code>; papel</td></tr>
+      <tr><td>Sala sin sonido</td><td>Activar sonido una vez; volumen TV</td></tr>
+      <tr><td>TV muestra voz vieja / pantalla vieja</td><td>Reabrir Fully / clear cache tras update</td></tr>
+      <tr><td>Turnero no al boot</td><td><code>systemctl status turnos</code>; kiosk Chromium</td></tr>
     </tbody>
   </table>
 
+  <div class="ask">
+    <h3 style="margin-top:0">Para el laboratorio — ¿qué opinan?</h3>
+    <p>Revisar este documento y marcar cambios deseados, por ejemplo:</p>
+    <ul>
+      <li>□ Textos de trámites A–D (nombres de filas)</li>
+      <li>□ Cantidad de boxes de secretaría / extracción</li>
+      <li>□ ¿Dos TVs (secretaria + extracción) o una sola?</li>
+      <li>□ ¿Chime está bien o prefieren otra vez voz hablada?</li>
+      <li>□ Extracción con URL única (elegir box) — ¿OK o un celular por box?</li>
+      <li>□ Otros: _______________________________</li>
+    </ul>
+  </div>
+
   <p class="foot">
-    Desarrollado por Bertium (bertium.net) para Laboratorio Bioquímico Central.<br />
-    Spec de producto: flujo Javier (letras A–D, apellido, extracción). Hardware: VYSE P156 + TV/cajita Android.
+    Bertium (bertium.net) · Laboratorio Bioquímico Central · Capturas del build actual ·
+    Fecha de este manual: 2026-12-08.
   </p>
 </body>
 </html>

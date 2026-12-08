@@ -88,7 +88,8 @@ console.log(
 console.log(`backups  ${backupDir} (keep=${backupKeep})`);
 console.log(`turnero  http://127.0.0.1:${port}/turnero/`);
 console.log(`llamador http://127.0.0.1:${port}/llamador/demo-sec-1/ (sec)`);
-console.log(`         http://127.0.0.1:${port}/llamador/demo-ext-1/ (ext)`);
+console.log(`         http://127.0.0.1:${port}/llamador/demo-ext/ (ext área)`);
+console.log(`         http://127.0.0.1:${port}/llamador/demo-ext-1/ (ext box)`);
 console.log(`sala     http://127.0.0.1:${port}/sala/`);
 console.log(`sala sec http://127.0.0.1:${port}/sala/secretaria/`);
 console.log(`sala ext http://127.0.0.1:${port}/sala/extraccion/`);

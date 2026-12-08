@@ -544,6 +544,26 @@ export class TurnosService {
     return row ?? null;
   }
 
+  listBoxesByTipo(tipo: BoxTipo): Array<{
+    id: string;
+    nombre: string;
+    token: string;
+    tipo: BoxTipo;
+  }> {
+    return this.db
+      .prepare(
+        `SELECT id, nombre, token, tipo FROM boxes
+         WHERE activo = 1 AND tipo = ?
+         ORDER BY nombre ASC`,
+      )
+      .all(tipo) as Array<{
+      id: string;
+      nombre: string;
+      token: string;
+      tipo: BoxTipo;
+    }>;
+  }
+
   listBoxes(): Array<{
     id: string;
     nombre: string;

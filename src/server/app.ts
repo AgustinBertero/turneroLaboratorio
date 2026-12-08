@@ -12,6 +12,7 @@ import type { TicketColumns } from "./print/ticket.js";
 import { LBC_BRAND } from "../shared/brand.js";
 import { APP_DEFAULTS } from "../shared/defaults.js";
 import { assertBoxToken, extractBoxToken } from "./box-auth.js";
+import { resolveAreaToken } from "./area-tokens.js";
 import { SalaHub } from "./ws/hub.js";
 import { ConfigStore } from "./admin/config.js";
 import { getAdminStats } from "./admin/stats.js";
@@ -387,6 +388,25 @@ export async function buildApp(opts: BuildAppOptions) {
     },
   );
 
+  /** Llamador de área (ej. demo-ext): lista todos los boxes de extracción. */
+  app.get<{ Params: { token: string } }>(
+    "/api/areas/by-token/:token",
+    async (req, reply) => {
+      const area = resolveAreaToken(req.params.token);
+      if (!area) {
+        return reply.code(404).send({
+          error: { code: "area_inexistente", message: "Área no encontrada" },
+        });
+      }
+      const boxes = service.listBoxesByTipo(area.tipo).map((b) => ({
+        id: b.id,
+        nombre: b.nombre,
+        tipo: b.tipo,
+      }));
+      return { area: { tipo: area.tipo, nombre: area.nombre }, boxes };
+    },
+  );
+
   app.get<{ Params: { boxId: string } }>(
     "/api/boxes/:boxId/estado",
     async (req, reply) => {
@@ -651,6 +671,12 @@ export async function buildApp(opts: BuildAppOptions) {
     app.get("/turnero", async (_req, reply) => reply.redirect("/turnero/"));
     app.get("/llamador", async (_req, reply) =>
       reply.redirect("/llamador/demo-box-1/"),
+    );
+    app.get("/llamador/extraccion", async (_req, reply) =>
+      reply.redirect("/llamador/demo-ext/"),
+    );
+    app.get("/llamador/extraccion/", async (_req, reply) =>
+      reply.redirect("/llamador/demo-ext/"),
     );
     app.get("/sala", async (_req, reply) => reply.redirect("/sala/"));
     app.get("/sala/secretaria", async (_req, reply) =>

@@ -1,4 +1,5 @@
 import type { FastifyRequest } from "fastify";
+import { resolveAreaToken } from "./area-tokens.js";
 import type { TurnosService } from "./domain/turnos.js";
 
 export function extractBoxToken(req: FastifyRequest): string | null {
@@ -20,8 +21,13 @@ export function assertBoxToken(
   if (!box) {
     return { ok: false, status: 404, code: "box_inexistente", message: "Box no encontrado" };
   }
-  if (!token || token !== box.token) {
-    return { ok: false, status: 401, code: "token_invalido", message: "Token inválido" };
+  if (token && token === box.token) {
+    return { ok: true };
   }
-  return { ok: true };
+  // Token de área (ej. demo-ext): puede operar cualquier box del mismo tipo
+  const area = resolveAreaToken(token);
+  if (area && area.tipo === box.tipo) {
+    return { ok: true };
+  }
+  return { ok: false, status: 401, code: "token_invalido", message: "Token inválido" };
 }

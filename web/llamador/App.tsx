@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { applyThemeFromApi } from "../shared/applyTheme";
 import { BertiumCredit } from "../shared/BertiumCredit";
+import {
+  attachLlamadorManifest,
+  registerLlamadorServiceWorker,
+} from "../shared/llamadorPwa";
+import { InstallHint } from "./InstallHint";
 
 type Fila = {
   id: string;
@@ -54,7 +59,17 @@ export function App() {
 
   useEffect(() => {
     void applyThemeFromApi();
+    void registerLlamadorServiceWorker();
   }, []);
+
+  useEffect(() => {
+    if (!estado?.box.nombre) return;
+    const startUrl = `${window.location.pathname}${window.location.search}`;
+    return attachLlamadorManifest({
+      boxNombre: estado.box.nombre,
+      startUrl: startUrl.endsWith("/") ? startUrl : `${startUrl}/`,
+    });
+  }, [estado?.box.nombre]);
 
   const refresh = useCallback(async (id: string) => {
     const [eRes, rRes] = await Promise.all([
@@ -203,6 +218,8 @@ export function App() {
           <h1>{estado.box.nombre}</h1>
         </div>
       </div>
+
+      <InstallHint boxNombre={estado.box.nombre} />
 
       {error ? <div className="ll-error" role="alert">{error}</div> : null}
       {info ? <div className="ll-info" role="status">{info}</div> : null}

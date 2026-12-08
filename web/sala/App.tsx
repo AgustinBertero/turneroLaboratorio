@@ -7,9 +7,8 @@ import {
 import { applyThemeFromApi } from "../shared/applyTheme";
 import { BertiumCredit } from "../shared/BertiumCredit";
 import { playTurnoAnnouncement } from "./playVoice";
-import { SalaAds } from "./SalaAds";
 
-const RECIENTES_VISIBLE = 4;
+const RECIENTES_VISIBLE = 9;
 
 function wsUrl(): string {
   const proto = window.location.protocol === "https:" ? "wss" : "ws";
@@ -160,8 +159,6 @@ export function App() {
             </ul>
           )}
         </section>
-
-        <SalaAds />
       </div>
 
       <div className="sala-status" role="status">

@@ -48,6 +48,7 @@ Autologin + Chromium a `http://127.0.0.1:8787/turnero/` — pendiente etapa kios
 
 - Misma wifi/cable que el POS (no hace falta internet WAN).
 - Android a veces muestra “Sin conexión a internet” por no tener fibra: **ignorar** si `http://IP-POS:8787/sala/` carga.
+- Dos TVs: `http://IP-POS:8787/sala/secretaria/` y `http://IP-POS:8787/sala/extraccion/` (o `/sala/` para ambas).
 - Publicidad: imágenes en `web/public/ads/` + lista en `ads/manifest.json` (ver README ahí).
 
 ## Notas

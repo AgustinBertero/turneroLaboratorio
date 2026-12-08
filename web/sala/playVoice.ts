@@ -34,6 +34,7 @@ export async function playTurnoAnnouncement(
     src.buffer = buffer;
     src.connect(ctx.destination);
     src.start(t);
-    t += buffer.duration + 0.04;
+    // Pausa entre clips: sin esto "letra a"+"cero" se come la a
+    t += buffer.duration + 0.22;
   }
 }

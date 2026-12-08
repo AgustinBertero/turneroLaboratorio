@@ -5,7 +5,6 @@ describe("buildAudioSequence", () => {
   it('arma fragmentos correctos y en orden para "E-024, box 2"', () => {
     expect(buildAudioSequence("E-024", "2")).toEqual([
       "E",
-      "0",
       "2",
       "4",
       "box",
@@ -13,14 +12,21 @@ describe("buildAudioSequence", () => {
     ]);
   });
 
-  it("acepta box con nombre numérico al final", () => {
+  it("acepta box con nombre numérico al final y omite ceros a la izquierda", () => {
     expect(buildAudioSequence("P-003", "Box 1")).toEqual([
       "P",
-      "0",
-      "0",
       "3",
       "box",
       "1",
+    ]);
+  });
+
+  it("A-008 Secretaría 2 → letra, 8, box, 2", () => {
+    expect(buildAudioSequence("A-008", "Secretaría 2")).toEqual([
+      "A",
+      "8",
+      "box",
+      "2",
     ]);
   });
 });

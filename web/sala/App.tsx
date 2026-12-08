@@ -83,12 +83,7 @@ export function App() {
     const key = `${snap.actual.numeroPublico}|${snap.actual.boxNombre}`;
     if (lastAnnounced.current === key) return;
     lastAnnounced.current = key;
-    void playTurnoAnnouncement(
-      audioCtx.current,
-      snap.actual.numeroPublico,
-      snap.actual.boxNombre,
-      snap.actual.audioUrl,
-    );
+    void playTurnoAnnouncement(audioCtx.current);
   }, [snap, unlocked]);
 
   async function unlock() {
@@ -114,7 +109,7 @@ export function App() {
       {!unlocked ? (
         <div className="sala-unlock">
           <button type="button" onClick={() => void unlock()}>
-            Tocá para iniciar anuncios
+            Tocá para activar el sonido
           </button>
           <p className="sala-unlock-hint">
             Si el navegador dice “sin conexión a internet”, ignorá el aviso:

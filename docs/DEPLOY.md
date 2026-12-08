@@ -49,7 +49,7 @@ Autologin + Chromium a `http://127.0.0.1:8787/turnero/` — pendiente etapa kios
 - Misma wifi/cable que el POS (no hace falta internet WAN).
 - Android a veces muestra “Sin conexión a internet” por no tener fibra: **ignorar** si `http://IP-POS:8787/sala/` carga.
 - Dos TVs: `http://IP-POS:8787/sala/secretaria/` y `http://IP-POS:8787/sala/extraccion/` (o `/sala/` para ambas).
-- Voz sala: un WAV por llamado (`/api/sala/anuncio/…`), generado en el POS (Piper si hay `PIPER`+`PIPER_MODEL`; si no, concat de `web/public/voz/`). Silencio 500 ms al inicio. Cache SW `lbc-sala-voz-v6`.
+- Sala: al llamar suena un chime (`/voz/chime.wav`), sin voz hablada. SW `lbc-sala-voz-v7`.
 - Publicidad: imágenes en `web/public/ads/` + lista en `ads/manifest.json` (ver README ahí).
 
 ## Notas

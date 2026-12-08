@@ -69,18 +69,12 @@ await app.listen({ port, host: "0.0.0.0" });
 const wss = new WebSocketServer({ server: app.server, path: "/ws" });
 wss.on("connection", (socket) => {
   app.salaHub.add(socket);
-  app.salaHub.sendSnapshot(
-    socket,
-    app.attachSalaAudio(app.turnosService.getSalaEstado()),
-  );
+  app.salaHub.sendSnapshot(socket, app.turnosService.getSalaEstado());
   socket.on("message", (raw) => {
     try {
       const msg = JSON.parse(String(raw)) as { type?: string };
       if (msg.type === "sala.sync") {
-        app.salaHub.sendSnapshot(
-          socket,
-          app.attachSalaAudio(app.turnosService.getSalaEstado()),
-        );
+        app.salaHub.sendSnapshot(socket, app.turnosService.getSalaEstado());
       }
     } catch {
       // ignore

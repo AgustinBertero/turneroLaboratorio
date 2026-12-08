@@ -19,8 +19,6 @@ import {
   createLocalBackup,
   listLocalBackups,
 } from "./backup/local-backup.js";
-import { VoiceAnnounceService } from "./voice/announce.js";
-import type { SalaSnapshot } from "../shared/ws-reconnect.js";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export type BuildAppOptions = {
@@ -37,10 +35,6 @@ export type BuildAppOptions = {
   leyenda?: string;
   /** PIN inicial local / tests (default 123456 si seedDefaults). */
   adminPin?: string;
-  /** Cache de anuncios WAV únicos. */
-  voiceCacheDir?: string;
-  /** Directorio de fragmentos /voz/*.wav */
-  voiceFragmentsDir?: string;
 };
 
 export type AppInstance = Awaited<ReturnType<typeof buildApp>>;
@@ -65,34 +59,7 @@ export async function buildApp(opts: BuildAppOptions) {
   }
 
   const hub = new SalaHub();
-  const staticRootDefault = path.resolve(__dirname, "../../web/dist");
-  const fragmentsDir =
-    opts.voiceFragmentsDir ??
-    (fs.existsSync(path.join(opts.staticRoot ?? staticRootDefault, "voz"))
-      ? path.join(opts.staticRoot ?? staticRootDefault, "voz")
-      : path.resolve(__dirname, "../../web/public/voz"));
-  const voice = new VoiceAnnounceService({
-    cacheDir:
-      opts.voiceCacheDir ??
-      path.join(path.dirname(opts.dbPath), "voz-anuncios"),
-    fragmentsDir,
-  });
   const app = Fastify({ logger: false });
-
-  function attachAudio(
-    snap: ReturnType<TurnosService["getSalaEstado"]>,
-  ): SalaSnapshot {
-    if (!snap.actual) return snap;
-    try {
-      const audioUrl = voice.ensure(
-        snap.actual.numeroPublico,
-        snap.actual.boxNombre,
-      );
-      return { ...snap, actual: { ...snap.actual, audioUrl } };
-    } catch {
-      return { ...snap, actual: { ...snap.actual, audioUrl: null } };
-    }
-  }
   // Llamador/botonera: POST sin body no debe fallar si mandan Content-Type json.
   app.addContentTypeParser(
     "application/json",
@@ -114,7 +81,6 @@ export async function buildApp(opts: BuildAppOptions) {
   app.decorate("turnosService", service);
   app.decorate("configStore", config);
   app.decorate("backupDir", backupDir);
-  app.decorate("attachSalaAudio", attachAudio);
 
   const requireAdmin = (pin: string | string[] | undefined) => {
     const value = Array.isArray(pin) ? pin[0] : pin;
@@ -126,7 +92,7 @@ export async function buildApp(opts: BuildAppOptions) {
   });
 
   const notifySala = () => {
-    const snap = attachAudio(service.getSalaEstado());
+    const snap = service.getSalaEstado();
     if (snap.actual) hub.broadcastLlamado(snap.actual);
     hub.broadcastSnapshot(snap);
   };
@@ -486,28 +452,10 @@ export async function buildApp(opts: BuildAppOptions) {
     "/api/sala/estado",
     async (req) => {
       const tipo = req.query.tipo;
-      const snap =
-        tipo === "secretaria" || tipo === "extraccion"
-          ? service.getSalaEstado({ tipo })
-          : service.getSalaEstado();
-      return attachAudio(snap);
-    },
-  );
-
-  app.get<{ Params: { file: string } }>(
-    "/api/sala/anuncio/:file",
-    async (req, reply) => {
-      const hash = req.params.file.replace(/\.wav$/i, "");
-      const buf = voice.readCached(hash);
-      if (!buf) {
-        return reply.code(404).send({
-          error: { code: "anuncio_no_encontrado", message: "Sin audio" },
-        });
+      if (tipo === "secretaria" || tipo === "extraccion") {
+        return service.getSalaEstado({ tipo });
       }
-      return reply
-        .header("Cache-Control", "public, max-age=86400")
-        .type("audio/wav")
-        .send(buf);
+      return service.getSalaEstado();
     },
   );
 
@@ -741,9 +689,6 @@ declare module "fastify" {
     turnosService: TurnosService;
     configStore: ConfigStore;
     backupDir: string;
-    attachSalaAudio: (
-      snap: ReturnType<TurnosService["getSalaEstado"]>,
-    ) => SalaSnapshot;
   }
 }
 

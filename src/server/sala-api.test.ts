@@ -75,15 +75,6 @@ describe("API sala + WS", () => {
     expect(body.actual?.numeroPublico).toBe("A-001");
     expect(body.actual?.boxNombre).toBe("Box 2");
     expect(body.actual?.boxTipo).toBe("secretaria");
-    expect(body.actual?.audioUrl).toMatch(
-      /^\/api\/sala\/anuncio\/[a-f0-9]{16}\.wav$/,
-    );
-    const audio = await app.inject({
-      method: "GET",
-      url: body.actual!.audioUrl!,
-    });
-    expect(audio.statusCode).toBe(200);
-    expect(audio.headers["content-type"]).toMatch(/audio\/wav/);
   });
 
   it("GET /api/sala/estado?tipo= filtra por box", async () => {

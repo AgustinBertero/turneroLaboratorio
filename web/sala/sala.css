@@ -36,7 +36,7 @@
 .sala-body {
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(16rem, 0.95fr) minmax(12rem, 0.75fr);
+  grid-template-columns: minmax(0, 1.25fr) minmax(15rem, 1.05fr) minmax(11rem, 0.7fr);
   gap: 0.9rem;
   align-items: stretch;
 }
@@ -126,50 +126,60 @@
   padding: 0;
   flex: 1;
   min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.45rem;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 0.5rem;
   overflow: hidden;
 }
 
 .sala-reciente {
-  flex: 1 1 0;
   min-height: 0;
+  min-width: 0;
+  width: 100%;
+  height: 100%;
   display: flex;
   flex-direction: column;
+  align-items: center;
   justify-content: center;
-  gap: 0.15rem;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 0.55rem 0.75rem;
-  background: color-mix(in srgb, var(--bg) 65%, white);
+  text-align: center;
+  gap: 0.25rem;
+  border: 2px solid var(--border);
+  border-radius: 14px;
+  padding: 0.45rem 0.4rem;
+  background: color-mix(in srgb, var(--bg) 55%, white);
+  box-sizing: border-box;
 }
 
 .sala-reciente .n {
-  font-size: clamp(1.75rem, 5.5vh, 3rem);
+  font-size: clamp(2.1rem, 8vh, 3.85rem);
   font-weight: 700;
   color: var(--brand);
-  letter-spacing: -0.03em;
-  line-height: 1;
+  letter-spacing: -0.04em;
+  line-height: 0.95;
 }
 
 .sala-reciente .meta {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem 0.65rem;
-  align-items: baseline;
-  font-size: clamp(0.95rem, 2vh, 1.2rem);
-  line-height: 1.2;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 0.1rem;
+  align-items: center;
+  font-size: clamp(0.85rem, 1.9vh, 1.15rem);
+  line-height: 1.15;
+  max-width: 100%;
 }
 
 .sala-reciente .bx {
   font-weight: 700;
   color: var(--ink);
+  overflow-wrap: anywhere;
 }
 
 .sala-reciente .ap {
   font-weight: 600;
   color: var(--grey);
+  overflow-wrap: anywhere;
 }
 
 .sala-recientes-empty-msg {

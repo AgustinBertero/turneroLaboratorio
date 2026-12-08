@@ -721,7 +721,7 @@ export class TurnosService {
            AND t.fecha_dia = ?
            AND t.estado != 'llamado'
          ORDER BY t.llamado_en DESC
-         LIMIT 5`,
+         LIMIT 4`,
       )
       .all(fecha) as Array<{
       numeroPublico: string;

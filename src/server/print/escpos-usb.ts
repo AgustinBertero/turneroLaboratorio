@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import type { EscPosPrinter } from "./printer.js";
 
 export type EscPosUsbOptions = {
-  /** Tipico: /dev/usb/lp0 */
+  /** P156: /dev/lp0 (parport). Otros: /dev/usb/lp0 */
   devicePath: string;
   timeoutMs?: number;
 };

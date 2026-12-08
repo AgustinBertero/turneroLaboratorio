@@ -14,6 +14,10 @@ export type TicketData = {
 const ESC = 0x1b;
 const GS = 0x1d;
 
+/** P156 ICOD T58K2: sin cuchilla — margen para que el cliente rasgue sin comerse el texto. */
+export const TICKET_FEED_TOP_LINES = 3;
+export const TICKET_FEED_BOTTOM_LINES = 6;
+
 function encodeAscii(text: string): Uint8Array {
   // ESC/POS tickets: ASCII/latin1 safe chars; strip accents for printer reliability.
   const normalized = text
@@ -84,6 +88,8 @@ export function buildTicketEscPos(
 
   // ESC @ init
   push(ESC, 0x40);
+  // margen superior (corte/rasgado manual)
+  push(encodeAscii("\n".repeat(TICKET_FEED_TOP_LINES)));
   // center
   push(ESC, 0x61, 0x01);
 
@@ -113,9 +119,8 @@ export function buildTicketEscPos(
     push(encodeAscii(line + "\n"));
   }
 
-  push(encodeAscii("\n\n\n"));
-  // full cut
-  push(GS, 0x56, 0x00);
+  // margen inferior; sin GS V (esta unidad no corta)
+  push(encodeAscii("\n".repeat(TICKET_FEED_BOTTOM_LINES)));
 
   const total = chunks.reduce((n, c) => n + c.length, 0);
   const out = new Uint8Array(total);

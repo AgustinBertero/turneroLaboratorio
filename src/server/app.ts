@@ -632,6 +632,20 @@ export async function buildApp(opts: BuildAppOptions) {
     await app.register(fastifyStatic, {
       root: staticRoot,
       prefix: "/",
+      // Fully/Android cachea index.html y deja JS viejo + WAV nuevos
+      setHeaders(res, filePath) {
+        if (
+          filePath.endsWith(".html") ||
+          filePath.endsWith("sw-sala.js") ||
+          filePath.endsWith("sw-llamador.js")
+        ) {
+          // @fastify/static tipa res como Reply; header() es lo portable
+          (res as { header: (k: string, v: string) => void }).header(
+            "Cache-Control",
+            "no-store",
+          );
+        }
+      },
     });
     app.get("/", async (_req, reply) => reply.redirect("/turnero/"));
     app.get("/turnero", async (_req, reply) => reply.redirect("/turnero/"));
@@ -652,6 +666,7 @@ export async function buildApp(opts: BuildAppOptions) {
           error: { code: "not_found", message: "No encontrado" },
         });
       }
+      reply.header("Cache-Control", "no-store");
       if (req.url.startsWith("/llamador")) {
         return reply.sendFile("llamador/index.html");
       }

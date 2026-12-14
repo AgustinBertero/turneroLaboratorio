@@ -52,7 +52,7 @@ export function App() {
     const t = window.setTimeout(() => {
       setTicket(null);
       void loadFilas();
-    }, 3000);
+    }, 5500);
     return () => window.clearTimeout(t);
   }, [ticket, loadFilas]);
 
@@ -87,7 +87,10 @@ export function App() {
       <div className="overlay" role="status" aria-live="polite">
         <div className="hint">Tu número</div>
         <div className="numero">{ticket.numero}</div>
-        <div className="hint">Retirá el ticket</div>
+        <div className="hint-action">Rasgá el ticket hacia adelante</div>
+        <div className="hint-sub">
+          La impresora no corta sola. No lo empujes hacia atrás.
+        </div>
         {ticket.warn ? <div className="warn">{ticket.warn}</div> : null}
       </div>
     );

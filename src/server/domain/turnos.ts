@@ -162,6 +162,14 @@ export class TurnosService {
   }
 
   seedFilasLaboratorio(): void {
+    // Tipografía correcta: IOSEP (no IOSE)
+    this.db
+      .prepare(
+        `UPDATE filas SET nombre = 'PAMI / IOSEP / Nobis / Municipalidad'
+         WHERE nombre = 'PAMI / IOSE / Nobis / Municipalidad'`,
+      )
+      .run();
+
     const existing = this.db.prepare(`SELECT COUNT(*) AS n FROM filas`).get() as {
       n: number;
     };
@@ -175,7 +183,7 @@ export class TurnosService {
     }> = [
       {
         letra: "A",
-        nombre: "PAMI / IOSE / Nobis / Municipalidad",
+        nombre: "PAMI / IOSEP / Nobis / Municipalidad",
         preferencial: false,
         orden: 0,
       },

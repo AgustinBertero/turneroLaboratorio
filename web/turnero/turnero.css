@@ -155,6 +155,23 @@
   color: var(--ink);
 }
 
+.overlay .hint-action {
+  margin-top: 0.5rem;
+  font-size: clamp(1.55rem, 4.2vh, 2.1rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--brand);
+  max-width: 22ch;
+  line-height: 1.2;
+}
+
+.overlay .hint-sub {
+  font-size: clamp(1.05rem, 2.4vh, 1.3rem);
+  color: var(--grey);
+  max-width: 28ch;
+  line-height: 1.35;
+}
+
 .overlay .warn {
   margin-top: 1rem;
   font-size: 1.15rem;

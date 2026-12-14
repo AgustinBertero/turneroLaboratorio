@@ -87,9 +87,9 @@ export function App() {
       <div className="overlay" role="status" aria-live="polite">
         <div className="hint">Tu número</div>
         <div className="numero">{ticket.numero}</div>
-        <div className="hint-action">Rasgá el ticket hacia adelante</div>
+        <div className="hint-action">Cortá el ticket hacia un costado</div>
         <div className="hint-sub">
-          La impresora no corta sola. No lo empujes hacia atrás.
+          Tironeá el papel hacia un lado. No lo empujes hacia adentro.
         </div>
         {ticket.warn ? <div className="warn">{ticket.warn}</div> : null}
       </div>

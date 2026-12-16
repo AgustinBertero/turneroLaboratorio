@@ -167,7 +167,14 @@ export async function buildApp(opts: BuildAppOptions) {
       });
     }
     const body = req.body ?? {};
-    if (body.adminPin) config.setAdminPin(body.adminPin);
+    if (body.adminPin !== undefined) {
+      if (!/^\d{6}$/.test(String(body.adminPin))) {
+        return reply.code(400).send({
+          error: { code: "pin_invalido", message: "El PIN debe tener 6 dígitos" },
+        });
+      }
+      config.setAdminPin(body.adminPin);
+    }
     return config.update({
       leyenda: body.leyenda,
       printerColumns: body.printerColumns,
@@ -182,11 +189,15 @@ export async function buildApp(opts: BuildAppOptions) {
         error: { code: "pin_invalido", message: "PIN admin inválido" },
       });
     }
-    return { boxes: service.listBoxes() };
+    return { boxes: service.listBoxesAdmin() };
   });
 
   app.post<{
-    Body: { nombre?: string; filaIds?: string[] };
+    Body: {
+      nombre?: string;
+      filaIds?: string[];
+      tipo?: "secretaria" | "extraccion";
+    };
   }>("/api/admin/boxes", async (req, reply) => {
     if (!requireAdmin(req.headers["x-admin-pin"])) {
       return reply.code(401).send({
@@ -195,15 +206,117 @@ export async function buildApp(opts: BuildAppOptions) {
     }
     const nombre = req.body?.nombre?.trim();
     const filaIds = req.body?.filaIds ?? service.listFilasActivas().map((f) => f.id);
+    const tipo = req.body?.tipo ?? "secretaria";
     if (!nombre) {
       return reply.code(400).send({
         error: { code: "nombre_requerido", message: "Falta nombre" },
       });
     }
-    const id = service.createBox({ nombre, filaIds });
+    if (tipo !== "secretaria" && tipo !== "extraccion") {
+      return reply.code(400).send({
+        error: { code: "tipo_invalido", message: "Tipo de box inválido" },
+      });
+    }
+    const id = service.createBox({ nombre, filaIds, tipo });
     const box = service.getBox(id)!;
-    return reply.code(201).send({ box: { ...box, filaIds } });
+    return reply.code(201).send({ box: { ...box, filaIds, activo: true } });
   });
+
+  app.get("/api/admin/filas", async (req, reply) => {
+    if (!requireAdmin(req.headers["x-admin-pin"])) {
+      return reply.code(401).send({
+        error: { code: "pin_invalido", message: "PIN admin inválido" },
+      });
+    }
+    return { filas: service.listFilasAdmin() };
+  });
+
+  app.delete<{ Params: { filaId: string } }>(
+    "/api/admin/filas/:filaId",
+    async (req, reply) => {
+      if (!requireAdmin(req.headers["x-admin-pin"])) {
+        return reply.code(401).send({
+          error: { code: "pin_invalido", message: "PIN admin inválido" },
+        });
+      }
+      const fila = service
+        .listFilasAdmin()
+        .find((f) => f.id === req.params.filaId);
+      if (!fila) {
+        return reply.code(404).send({
+          error: { code: "fila_inexistente", message: "Fila no encontrada" },
+        });
+      }
+      if (fila.letra === "X") {
+        return reply.code(400).send({
+          error: {
+            code: "fila_protegida",
+            message: "La fila de extracción es interna y no se puede desactivar",
+          },
+        });
+      }
+      service.updateFila(req.params.filaId, { activa: false });
+      return { ok: true };
+    },
+  );
+
+  app.patch<{
+    Params: { boxId: string };
+    Body: {
+      nombre?: string;
+      tipo?: "secretaria" | "extraccion";
+      activo?: boolean;
+      filaIds?: string[];
+    };
+  }>("/api/admin/boxes/:boxId", async (req, reply) => {
+    if (!requireAdmin(req.headers["x-admin-pin"])) {
+      return reply.code(401).send({
+        error: { code: "pin_invalido", message: "PIN admin inválido" },
+      });
+    }
+    const body = req.body ?? {};
+    if (
+      body.tipo !== undefined &&
+      body.tipo !== "secretaria" &&
+      body.tipo !== "extraccion"
+    ) {
+      return reply.code(400).send({
+        error: { code: "tipo_invalido", message: "Tipo de box inválido" },
+      });
+    }
+    try {
+      service.updateBox(req.params.boxId, {
+        nombre: body.nombre,
+        tipo: body.tipo,
+        activo: body.activo,
+        filaIds: body.filaIds,
+      });
+      return { ok: true };
+    } catch {
+      return reply.code(404).send({
+        error: { code: "box_inexistente", message: "Box no encontrado" },
+      });
+    }
+  });
+
+  app.delete<{ Params: { boxId: string } }>(
+    "/api/admin/boxes/:boxId",
+    async (req, reply) => {
+      if (!requireAdmin(req.headers["x-admin-pin"])) {
+        return reply.code(401).send({
+          error: { code: "pin_invalido", message: "PIN admin inválido" },
+        });
+      }
+      try {
+        service.updateBox(req.params.boxId, { activo: false });
+        return { ok: true };
+      } catch {
+        return reply.code(404).send({
+          error: { code: "box_inexistente", message: "Box no encontrado" },
+        });
+      }
+    },
+  );
 
   app.post<{
     Body: {

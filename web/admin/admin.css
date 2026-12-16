@@ -322,3 +322,116 @@ textarea {
     flex: 1 1 8rem;
   }
 }
+
+/* Tabs y CRUD */
+.ad-shell {
+  max-width: 72rem;
+}
+.ad-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 0.25rem;
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+  z-index: 5;
+  padding-top: 0.35rem;
+}
+.ad-tab {
+  border: 1px solid transparent;
+  background: transparent;
+  font: inherit;
+  font-weight: 600;
+  color: var(--grey);
+  padding: 0.5rem 0.8rem;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.ad-tab:hover {
+  color: var(--ink);
+  background: #fff;
+  border-color: var(--border);
+}
+.ad-tab:focus-visible,
+.ad-btn:focus-visible,
+.ad-link:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+.ad-tab.active {
+  color: var(--brand);
+  background: #fff;
+  border-color: var(--brand);
+}
+.ad-topbar {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 0.75rem;
+}
+.ad-shell-login {
+  max-width: 56rem;
+}
+.ad-row-off {
+  opacity: 0.55;
+}
+.ad-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.ad-actions .ad-btn {
+  min-height: 2rem;
+  padding: 0.3rem 0.6rem;
+  font-size: 0.8rem;
+}
+.ad-sub-title {
+  margin: 0.4rem 0 0;
+  font-size: 0.95rem;
+  border-top: 1px solid var(--border);
+  padding-top: 0.75rem;
+}
+.ad-boxes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+  gap: 0.75rem;
+}
+.ad-boxes .ad-call {
+  gap: 0.45rem;
+}
+.ad-boxes .ad-call input {
+  min-height: 2.2rem;
+}
+.ad-box-head {
+  display: flex;
+  align-items: end;
+  gap: 0.5rem;
+}
+.ad-filas-checks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.6rem;
+  font-size: 0.85rem;
+}
+.ad-check {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+  flex: 0 0 auto;
+  font-size: 0.85rem;
+}
+.ad-check input[type="checkbox"] {
+  min-height: 0;
+  width: 1.05rem;
+  height: 1.05rem;
+}
+.ad-table input {
+  min-height: 2.1rem;
+  padding: 0.25rem 0.45rem;
+  width: 100%;
+}
+.ad-table td .ad-actions {
+  flex-wrap: nowrap;
+}

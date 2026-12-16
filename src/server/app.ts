@@ -15,7 +15,11 @@ import { assertBoxToken, extractBoxToken } from "./box-auth.js";
 import { resolveAreaToken } from "./area-tokens.js";
 import { SalaHub } from "./ws/hub.js";
 import { ConfigStore } from "./admin/config.js";
-import { getAdminStats } from "./admin/stats.js";
+import {
+  getAdminStats,
+  getAdminStatsRango,
+  listAdminTurnos,
+} from "./admin/stats.js";
 import {
   createLocalBackup,
   listLocalBackups,
@@ -261,13 +265,76 @@ export async function buildApp(opts: BuildAppOptions) {
     }
   });
 
-  app.get("/api/admin/stats", async (req, reply) => {
+  app.get<{ Querystring: { fecha?: string } }>(
+    "/api/admin/stats",
+    async (req, reply) => {
+      if (!requireAdmin(req.headers["x-admin-pin"])) {
+        return reply.code(401).send({
+          error: { code: "pin_invalido", message: "PIN admin inválido" },
+        });
+      }
+      const fecha = req.query.fecha;
+      if (fecha !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
+        return reply.code(400).send({
+          error: { code: "fecha_invalida", message: "Fecha inválida (YYYY-MM-DD)" },
+        });
+      }
+      return getAdminStats(db, clock, fecha ? { fecha } : undefined);
+    },
+  );
+
+  app.get<{ Querystring: { dias?: string } }>(
+    "/api/admin/stats/rango",
+    async (req, reply) => {
+      if (!requireAdmin(req.headers["x-admin-pin"])) {
+        return reply.code(401).send({
+          error: { code: "pin_invalido", message: "PIN admin inválido" },
+        });
+      }
+      const dias = Number(req.query.dias ?? 7);
+      return getAdminStatsRango(db, clock, Number.isFinite(dias) ? dias : 7);
+    },
+  );
+
+  app.get<{
+    Querystring: {
+      fecha?: string;
+      estado?: string;
+      fila?: string;
+      boxId?: string;
+      q?: string;
+      limit?: string;
+    };
+  }>("/api/admin/turnos", async (req, reply) => {
     if (!requireAdmin(req.headers["x-admin-pin"])) {
       return reply.code(401).send({
         error: { code: "pin_invalido", message: "PIN admin inválido" },
       });
     }
-    return getAdminStats(db, clock);
+    const q = req.query;
+    if (q.fecha !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(q.fecha)) {
+      return reply.code(400).send({
+        error: { code: "fecha_invalida", message: "Fecha inválida (YYYY-MM-DD)" },
+      });
+    }
+    if (
+      q.estado !== undefined &&
+      !["esperando", "llamado", "atendido", "ausente"].includes(q.estado)
+    ) {
+      return reply.code(400).send({
+        error: { code: "estado_invalido", message: "Estado inválido" },
+      });
+    }
+    return {
+      turnos: listAdminTurnos(db, clock, {
+        fecha: q.fecha,
+        estado: q.estado,
+        fila: q.fila,
+        boxId: q.boxId,
+        q: q.q,
+        limit: q.limit ? Number(q.limit) : undefined,
+      }),
+    };
   });
 
   app.get("/api/admin/backups", async (req, reply) => {

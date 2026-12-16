@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { applyThemeFromApi } from "../shared/applyTheme";
 import { BertiumCredit } from "../shared/BertiumCredit";
+import { Dashboard } from "./Dashboard";
 
 type Config = {
   leyenda: string;
@@ -28,15 +29,6 @@ type Fila = {
   preferencial: boolean;
   esperando: number;
 };
-type Stats = {
-  fecha: string;
-  totales: { atendidos: number; ausentes: number; emitidos: number };
-  porFila: Array<{ letra: string; nombre: string; atendidos: number; ausentes: number }>;
-  porBox: Array<{ nombre: string; atendidos: number; ausentes: number }>;
-  tiempoEsperaPromedioMin: number;
-  tiempoAtencionPromedioMin: number;
-  picosPorHora: Array<{ hora: string; cantidad: number }>;
-};
 type BackupRow = { fileName: string; bytes: number; mtimeMs: number };
 
 const PIN_KEY = "lbc-admin-pin";
@@ -49,7 +41,6 @@ export function App() {
   const [config, setConfig] = useState<Config | null>(null);
   const [boxes, setBoxes] = useState<Box[]>([]);
   const [filas, setFilas] = useState<Fila[]>([]);
-  const [stats, setStats] = useState<Stats | null>(null);
   const [nuevaFila, setNuevaFila] = useState({ letra: "", nombre: "" });
   const [nuevoBox, setNuevoBox] = useState("");
   const [backups, setBackups] = useState<BackupRow[]>([]);
@@ -69,18 +60,16 @@ export function App() {
   const load = useCallback(async () => {
     if (!pin) return;
     setError(null);
-    const [c, b, f, s, bk, ex] = await Promise.all([
+    const [c, b, f, bk, ex] = await Promise.all([
       fetch("/api/admin/config", { headers: headers() }),
       fetch("/api/admin/boxes", { headers: headers() }),
       fetch("/api/filas"),
-      fetch("/api/admin/stats", { headers: headers() }),
       fetch("/api/admin/backups", { headers: headers() }),
       fetch("/api/admin/extraccion/cola", { headers: headers() }),
     ]);
     if (
       c.status === 401 ||
       b.status === 401 ||
-      s.status === 401 ||
       bk.status === 401 ||
       ex.status === 401
     ) {
@@ -89,14 +78,13 @@ export function App() {
       setError("PIN inválido");
       return;
     }
-    if (!c.ok || !b.ok || !f.ok || !s.ok || !bk.ok || !ex.ok) {
+    if (!c.ok || !b.ok || !f.ok || !bk.ok || !ex.ok) {
       setError("No se pudo cargar el panel");
       return;
     }
     setConfig((await c.json()) as Config);
     setBoxes(((await b.json()) as { boxes: Box[] }).boxes);
     setFilas(((await f.json()) as { filas: Fila[] }).filas);
-    setStats((await s.json()) as Stats);
     setBackups(((await bk.json()) as { backups: BackupRow[] }).backups);
     const ext = (await ex.json()) as { turnos: ExtTurno[]; boxes: Box[] };
     setColaExt(ext.turnos);
@@ -252,53 +240,7 @@ export function App() {
       {error ? <div className="ad-error">{error}</div> : null}
       {ok ? <div className="ad-ok">{ok}</div> : null}
 
-      {stats ? (
-        <section className="ad-card">
-          <h2>Estadísticas · {stats.fecha}</h2>
-          <div className="ad-stats">
-            <div className="ad-stat">
-              <div className="n">{stats.totales.emitidos}</div>
-              <div className="l">Emitidos</div>
-            </div>
-            <div className="ad-stat">
-              <div className="n">{stats.totales.atendidos}</div>
-              <div className="l">Atendidos</div>
-            </div>
-            <div className="ad-stat">
-              <div className="n">{stats.totales.ausentes}</div>
-              <div className="l">Ausentes</div>
-            </div>
-            <div className="ad-stat">
-              <div className="n">{stats.tiempoEsperaPromedioMin}</div>
-              <div className="l">Espera media (min)</div>
-            </div>
-            <div className="ad-stat">
-              <div className="n">{stats.tiempoAtencionPromedioMin}</div>
-              <div className="l">Atención media (min)</div>
-            </div>
-          </div>
-          <table className="ad-table">
-            <thead>
-              <tr>
-                <th>Fila</th>
-                <th>Atendidos</th>
-                <th>Ausentes</th>
-              </tr>
-            </thead>
-            <tbody>
-              {stats.porFila.map((r) => (
-                <tr key={r.letra}>
-                  <td>
-                    {r.letra} · {r.nombre}
-                  </td>
-                  <td>{r.atendidos}</td>
-                  <td>{r.ausentes}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-      ) : null}
+      <Dashboard headers={headers} />
 
       {config ? (
         <form className="ad-card" onSubmit={(e) => void saveConfig(e)}>

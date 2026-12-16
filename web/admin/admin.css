@@ -435,3 +435,43 @@ textarea {
 .ad-table td .ad-actions {
   flex-wrap: nowrap;
 }
+
+.ad-version {
+  font-size: 0.75rem;
+  color: var(--grey);
+  font-variant-numeric: tabular-nums;
+}
+.ad-ticket-preview {
+  margin: 0;
+  padding: 0.75rem;
+  background: #fff;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.78rem;
+  line-height: 1.25;
+  overflow-x: auto;
+  white-space: pre;
+  max-width: 100%;
+}
+.ad-stack {
+  display: flex;
+  height: 0.65rem;
+  background: #eef1ee;
+  border-radius: 999px;
+  overflow: hidden;
+  width: 100%;
+}
+.ad-stack-seg {
+  display: block;
+  height: 100%;
+}
+.ad-stack-seg.brand {
+  background: var(--brand);
+}
+.ad-stack-seg.grey {
+  background: var(--grey);
+}
+.ad-stack-seg.warn {
+  background: #0b6b32;
+}

@@ -1,0 +1,7 @@
+[Unit]
+Description=Turnos LBC healthcheck (una pasada)
+After=turnos.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/turnos-healthcheck.sh

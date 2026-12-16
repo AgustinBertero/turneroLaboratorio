@@ -4,6 +4,7 @@ import {
   TICKET_FEED_TOP_LINES,
   TICKET_NUMERO_SIZE,
   buildTicketEscPos,
+  previewTicketText,
   type TicketData,
 } from "./ticket.js";
 
@@ -61,5 +62,44 @@ describe("buildTicketEscPos", () => {
     const afterInit = buf.subarray(2, 2 + TICKET_FEED_TOP_LINES);
     expect(afterInit.equals(Buffer.alloc(TICKET_FEED_TOP_LINES, 0x0a))).toBe(true);
     expect(countTrailingNewlines(buf)).toBeGreaterThanOrEqual(TICKET_FEED_BOTTOM_LINES);
+  });
+
+  it("previewTicketText muestra el ticket en texto a 32 columnas", () => {
+    const text = previewTicketText(sample, 32);
+    expect(text).toContain("E-001");
+    expect(text).toContain("Extraccion");
+    expect(text).toContain("15/03/2026");
+    expect(text).toContain("Adelante: 3");
+    const lines = text.split("\n");
+    for (const line of lines) expect(line.length).toBeLessThanOrEqual(32);
+    expect(text).toMatchInlineSnapshot(`
+      " Laboratorio Bioquimico Central
+
+                   E-001
+      Extraccion
+      15/03/2026 10:05
+      Adelante: 3
+
+      Aguarde a ser llamado en la
+      pantalla. Gracias por su visita
+      al laboratorio."
+    `);
+  });
+
+  it("previewTicketText respeta el ancho de 48 columnas", () => {
+    const text = previewTicketText(sample, 48);
+    const lines = text.split("\n");
+    for (const line of lines) expect(line.length).toBeLessThanOrEqual(48);
+    expect(text).toMatchInlineSnapshot(`
+      "         Laboratorio Bioquimico Central
+
+                           E-001
+      Extraccion
+      15/03/2026 10:05
+      Adelante: 3
+
+      Aguarde a ser llamado en la pantalla. Gracias
+      por su visita al laboratorio."
+    `);
   });
 });

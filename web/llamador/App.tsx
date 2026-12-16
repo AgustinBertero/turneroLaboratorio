@@ -201,6 +201,16 @@ export function App() {
             : "Rellamado",
         );
       }
+      if (path === "reimprimir") {
+        const body = (await res.json()) as {
+          ok: boolean;
+          printError?: string | null;
+        };
+        if (!body.ok) {
+          throw new Error(body.printError ?? "No se pudo imprimir el ticket");
+        }
+        setInfo("Ticket reimpreso");
+      }
       await refresh(boxId);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error");
@@ -314,6 +324,14 @@ export function App() {
           onClick={() => void action("volver-a-llamar")}
         >
           Volver a llamar
+        </button>
+        <button
+          type="button"
+          className="ll-btn"
+          disabled={busy || !actual}
+          onClick={() => void action("reimprimir")}
+        >
+          Reimprimir ticket
         </button>
         <button
           type="button"

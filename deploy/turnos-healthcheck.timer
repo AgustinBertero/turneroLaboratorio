@@ -1,0 +1,12 @@
+[Unit]
+Description=Turnos LBC healthcheck cada minuto
+
+[Timer]
+OnBootSec=90
+OnUnitActiveSec=60
+AccuracySec=5s
+Persistent=true
+Unit=turnos-healthcheck.service
+
+[Install]
+WantedBy=timers.target

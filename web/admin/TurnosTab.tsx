@@ -133,6 +133,31 @@ export function TurnosTab({
     URL.revokeObjectURL(url);
   }
 
+  async function reimprimir(turnoId: string, numeroPublico: string) {
+    setError(null);
+    setOk(null);
+    const res = await fetch(`/api/admin/turnos/${turnoId}/reimprimir`, {
+      method: "POST",
+      headers: headers(),
+    });
+    if (!res.ok) {
+      setError("No se pudo reimprimir el ticket");
+      return;
+    }
+    const body = (await res.json()) as {
+      ok: boolean;
+      printError?: string | null;
+    };
+    if (!body.ok) {
+      setError(
+        `No se pudo imprimir ${numeroPublico}: ${body.printError ?? "error"}`,
+      );
+      return;
+    }
+    setOk(`Ticket ${numeroPublico} reimpreso`);
+    reload();
+  }
+
   async function llamarEnBox(turnoId: string, numeroPublico: string) {
     const boxId = despacho[turnoId] ?? boxesExt[0]?.id;
     if (!boxId) return;
@@ -231,6 +256,7 @@ export function TurnosTab({
                   <th>Emitido</th>
                   <th>Llamado</th>
                   <th>Cerrado</th>
+                  <th></th>
                 </tr>
               </thead>
               <tbody>
@@ -248,6 +274,18 @@ export function TurnosTab({
                     <td>{fmtTime(t.emitidoEn)}</td>
                     <td>{fmtTime(t.llamadoEn)}</td>
                     <td>{fmtTime(t.cerradoEn)}</td>
+                    <td>
+                      <button
+                        type="button"
+                        className="ad-btn secondary"
+                        onClick={() =>
+                          void reimprimir(t.id, t.numeroPublico)
+                        }
+                        title="Reimprimir ticket con el mismo número"
+                      >
+                        Reimprimir
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>

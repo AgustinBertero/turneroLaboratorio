@@ -288,3 +288,21 @@
     transform: none;
   }
 }
+
+.sala-reloj {
+  margin-left: 0.75rem;
+  font-size: clamp(1.1rem, 2vw, 1.6rem);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.sala-aviso {
+  background: var(--brand);
+  color: #fff;
+  font-weight: 800;
+  font-size: clamp(1rem, 2.2vw, 1.7rem);
+  padding: 0.55rem 1rem;
+  text-align: center;
+  border-radius: 8px;
+  flex-shrink: 0;
+}

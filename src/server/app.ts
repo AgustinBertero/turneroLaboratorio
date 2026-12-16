@@ -5,10 +5,12 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { openDatabase } from "./db/open.js";
 import { migrate } from "./db/migrate.js";
-import { TurnosService, type Clock } from "./domain/turnos.js";
+import { TurnosService, type Clock, type Turno } from "./domain/turnos.js";
 import { emitirConImpresion } from "./print/emitir-con-impresion.js";
 import type { EscPosPrinter } from "./print/printer.js";
-import type { TicketColumns } from "./print/ticket.js";
+import { buildTicketEscPos, type TicketColumns } from "./print/ticket.js";
+import { createPrinterFromConfig } from "./print/resolve-printer.js";
+import type { PrinterDefaults } from "./admin/config.js";
 import { LBC_BRAND } from "../shared/brand.js";
 import { APP_DEFAULTS } from "../shared/defaults.js";
 import { assertBoxToken, extractBoxToken } from "./box-auth.js";
@@ -32,7 +34,10 @@ export type BuildAppOptions = {
   backupDir?: string;
   /** Retención máxima de backups locales. */
   backupKeep?: number;
-  printer: EscPosPrinter;
+  /** Impresora fija (tests/mocks). Si falta, se resuelve desde la config del admin. */
+  printer?: EscPosPrinter;
+  /** Defaults iniciales de impresora (desde env) cuando la DB es nueva. */
+  printerDefaults?: PrinterDefaults;
   columns?: TicketColumns;
   seedDefaults?: boolean;
   clock?: Clock;
@@ -54,7 +59,9 @@ export async function buildApp(opts: BuildAppOptions) {
     opts.backupDir ?? path.join(path.dirname(opts.dbPath), "backups");
   const backupKeep = opts.backupKeep ?? 14;
   const initialPin = opts.adminPin ?? (opts.seedDefaults ? "123456" : undefined);
-  config.ensureDefaults(initialPin);
+  config.ensureDefaults(initialPin, opts.printerDefaults);
+  const printerFor = (): EscPosPrinter =>
+    opts.printer ?? createPrinterFromConfig(config.get());
   if (opts.leyenda) config.update({ leyenda: opts.leyenda });
   if (opts.columns) config.update({ printerColumns: opts.columns });
 
@@ -102,7 +109,53 @@ export async function buildApp(opts: BuildAppOptions) {
     hub.broadcastSnapshot(snap);
   };
 
-  app.get("/api/health", async () => ({ ok: true }));
+  const registrarImpresion = async (
+    bytes: Uint8Array,
+  ): Promise<{ ok: boolean; error: string | null }> => {
+    try {
+      await printerFor().print(bytes);
+      config.setLastPrint(true, null, clock.now().toISOString());
+      return { ok: true, error: null };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      config.setLastPrint(false, msg, clock.now().toISOString());
+      return { ok: false, error: msg };
+    }
+  };
+
+  const imprimirTurno = async (turno: Turno) => {
+    const cfg = config.get();
+    const bytes = buildTicketEscPos(
+      {
+        numeroPublico: turno.numeroPublico,
+        filaNombre: service.getFilaNombre(turno.filaId),
+        emitidoEn: new Date(turno.emitidoEn),
+        personasAdelante: service.countEsperando(turno.filaId),
+        leyenda: cfg.leyenda,
+        labNombre: LBC_BRAND.name,
+      },
+      cfg.printerColumns,
+    );
+    return registrarImpresion(bytes);
+  };
+
+  let pkgVersion = "0.1.0";
+  try {
+    const pkgPath = path.resolve(__dirname, "../../package.json");
+    const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8")) as {
+      version?: string;
+    };
+    if (pkg.version) pkgVersion = pkg.version;
+  } catch {
+    // fallback version
+  }
+  const gitCommit = process.env.GIT_COMMIT || "local";
+
+  app.get("/api/health", async () => ({
+    ok: true,
+    version: pkgVersion,
+    commit: gitCommit,
+  }));
 
   /** Tema público (sin PIN) para pintar tokens en turnero/sala/llamador. */
   app.get("/api/theme", async () => {
@@ -110,6 +163,7 @@ export async function buildApp(opts: BuildAppOptions) {
     return {
       brandGreen: cfg.brandGreen,
       brandGrey: cfg.brandGrey,
+      salaMensaje: cfg.salaMensaje,
     };
   });
 
@@ -130,13 +184,18 @@ export async function buildApp(opts: BuildAppOptions) {
     const result = await emitirConImpresion({
       service,
       filaId,
-      printer: opts.printer,
+      printer: printerFor(),
       columns: cfg.printerColumns,
       personasAdelante,
       leyenda: cfg.leyenda,
       labNombre: LBC_BRAND.name,
     });
 
+    config.setLastPrint(
+      result.printError === null,
+      result.printError,
+      clock.now().toISOString(),
+    );
     // Avisa clientes de sala (WS); llamadores también poll-ean /estado
     notifySala();
 
@@ -149,15 +208,20 @@ export async function buildApp(opts: BuildAppOptions) {
         error: { code: "pin_invalido", message: "PIN admin inválido" },
       });
     }
-    return config.get();
+    return config.getWithStatus();
   });
 
   app.put<{
     Body: {
       leyenda?: string;
       printerColumns?: 32 | 48;
+      printerMode?: "mock" | "usb" | "network";
+      printerDevice?: string;
+      printerHost?: string;
+      printerPort?: number;
       brandGreen?: string;
       brandGrey?: string;
+      salaMensaje?: string;
       adminPin?: string;
     };
   }>("/api/admin/config", async (req, reply) => {
@@ -175,13 +239,103 @@ export async function buildApp(opts: BuildAppOptions) {
       }
       config.setAdminPin(body.adminPin);
     }
-    return config.update({
+    if (
+      body.printerMode !== undefined &&
+      !["mock", "usb", "network"].includes(body.printerMode)
+    ) {
+      return reply.code(400).send({
+        error: {
+          code: "printer_mode_invalido",
+          message: "Modo de impresora inválido (mock/usb/network)",
+        },
+      });
+    }
+    if (
+      body.printerPort !== undefined &&
+      (!Number.isInteger(body.printerPort) ||
+        body.printerPort < 1 ||
+        body.printerPort > 65535)
+    ) {
+      return reply.code(400).send({
+        error: {
+          code: "printer_port_invalido",
+          message: "Puerto inválido (1-65535)",
+        },
+      });
+    }
+    if (body.printerDevice !== undefined && !body.printerDevice.trim()) {
+      return reply.code(400).send({
+        error: {
+          code: "printer_device_invalido",
+          message: "Device de impresora vacío",
+        },
+      });
+    }
+    if (body.printerHost !== undefined && !body.printerHost.trim()) {
+      return reply.code(400).send({
+        error: {
+          code: "printer_host_invalido",
+          message: "Host de impresora vacío",
+        },
+      });
+    }
+    config.update({
       leyenda: body.leyenda,
       printerColumns: body.printerColumns,
+      printerMode: body.printerMode,
+      printerDevice:
+        body.printerDevice !== undefined ? body.printerDevice.trim() : undefined,
+      printerHost:
+        body.printerHost !== undefined ? body.printerHost.trim() : undefined,
+      printerPort: body.printerPort,
       brandGreen: body.brandGreen,
       brandGrey: body.brandGrey,
+      salaMensaje: body.salaMensaje,
     });
+    return config.getWithStatus();
   });
+
+  app.post("/api/admin/impresora/prueba", async (req, reply) => {
+    if (!requireAdmin(req.headers["x-admin-pin"])) {
+      return reply.code(401).send({
+        error: { code: "pin_invalido", message: "PIN admin inválido" },
+      });
+    }
+    const cfg = config.get();
+    const bytes = buildTicketEscPos(
+      {
+        numeroPublico: "PRUEBA",
+        filaNombre: "Prueba de impresion",
+        emitidoEn: clock.now(),
+        personasAdelante: 0,
+        leyenda: "Si lee esto, la impresora funciona correctamente.",
+        labNombre: LBC_BRAND.name,
+      },
+      cfg.printerColumns,
+    );
+    const res = await registrarImpresion(bytes);
+    return { ok: res.ok, error: res.error, lastPrint: config.getLastPrint() };
+  });
+
+  app.post<{ Params: { turnoId: string } }>(
+    "/api/admin/turnos/:turnoId/reimprimir",
+    async (req, reply) => {
+      if (!requireAdmin(req.headers["x-admin-pin"])) {
+        return reply.code(401).send({
+          error: { code: "pin_invalido", message: "PIN admin inválido" },
+        });
+      }
+      const turno = service.getTurno(req.params.turnoId);
+      if (!turno) {
+        return reply.code(404).send({
+          error: { code: "turno_inexistente", message: "Turno no encontrado" },
+        });
+      }
+      const res = await imprimirTurno(turno);
+      const updated = res.ok ? service.setImpreso(turno.id, true) : turno;
+      return { ok: res.ok, printError: res.error, turno: updated };
+    },
+  );
 
   app.get("/api/admin/boxes", async (req, reply) => {
     if (!requireAdmin(req.headers["x-admin-pin"])) {
@@ -677,6 +831,31 @@ export async function buildApp(opts: BuildAppOptions) {
       const turno = service.volverALlamar(req.params.boxId);
       if (turno) notifySala();
       return { turno };
+    },
+  );
+
+  app.post<{ Params: { boxId: string } }>(
+    "/api/boxes/:boxId/reimprimir",
+    async (req, reply) => {
+      const auth = assertBoxToken(
+        service,
+        req.params.boxId,
+        extractBoxToken(req),
+      );
+      if (!auth.ok) {
+        return reply.code(auth.status).send({
+          error: { code: auth.code, message: auth.message },
+        });
+      }
+      const turno = service.getTurnoActualBox(req.params.boxId);
+      if (!turno) {
+        return reply.code(409).send({
+          error: { code: "sin_turno_llamado", message: "No hay turno llamado" },
+        });
+      }
+      const res = await imprimirTurno(turno);
+      const updated = res.ok ? service.setImpreso(turno.id, true) : turno;
+      return { ok: res.ok, printError: res.error, turno: updated };
     },
   );
 

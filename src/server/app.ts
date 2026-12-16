@@ -378,7 +378,7 @@ export async function buildApp(opts: BuildAppOptions) {
     }
   });
 
-  app.get<{ Querystring: { fecha?: string } }>(
+  app.get<{ Querystring: { fecha?: string; desde?: string; hasta?: string } }>(
     "/api/admin/stats",
     async (req, reply) => {
       if (!requireAdmin(req.headers["x-admin-pin"])) {
@@ -386,13 +386,27 @@ export async function buildApp(opts: BuildAppOptions) {
           error: { code: "pin_invalido", message: "PIN admin inválido" },
         });
       }
-      const fecha = req.query.fecha;
-      if (fecha !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
+      const { fecha, desde, hasta } = req.query;
+      const fechaRe = /^\d{4}-\d{2}-\d{2}$/;
+      for (const value of [fecha, desde, hasta]) {
+        if (value !== undefined && !fechaRe.test(value)) {
+          return reply.code(400).send({
+            error: {
+              code: "fecha_invalida",
+              message: "Fecha inválida (YYYY-MM-DD)",
+            },
+          });
+        }
+      }
+      if (desde && hasta && desde > hasta) {
         return reply.code(400).send({
-          error: { code: "fecha_invalida", message: "Fecha inválida (YYYY-MM-DD)" },
+          error: {
+            code: "rango_invalido",
+            message: "La fecha desde no puede ser mayor que hasta",
+          },
         });
       }
-      return getAdminStats(db, clock, fecha ? { fecha } : undefined);
+      return getAdminStats(db, clock, { fecha, desde, hasta });
     },
   );
 

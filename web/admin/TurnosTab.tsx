@@ -37,12 +37,22 @@ function fmtTime(iso: string | null): string {
   });
 }
 
+function hoyCordoba(): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Argentina/Cordoba",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
+
 export function TurnosTab({
   headers,
 }: {
   headers: () => Record<string, string>;
 }) {
-  const [fecha, setFecha] = useState("");
+  const [desde, setDesde] = useState(hoyCordoba);
+  const [hasta, setHasta] = useState(hoyCordoba);
   const [estado, setEstado] = useState("");
   const [fila, setFila] = useState("");
   const [q, setQ] = useState("");
@@ -68,8 +78,13 @@ export function TurnosTab({
       () => {
         void (async () => {
           try {
+            if (desde && hasta && desde > hasta) {
+              setError("La fecha «desde» no puede ser mayor que «hasta»");
+              return;
+            }
             const qs = new URLSearchParams();
-            if (fecha) qs.set("fecha", fecha);
+            if (desde) qs.set("desde", desde);
+            if (hasta) qs.set("hasta", hasta);
             if (estado) qs.set("estado", estado);
             if (fila) qs.set("fila", fila);
             if (q.trim()) qs.set("q", q.trim());
@@ -105,7 +120,7 @@ export function TurnosTab({
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [fecha, estado, fila, q, tick, headers]);
+  }, [desde, hasta, estado, fila, q, tick, headers]);
 
   function exportCsv() {
     const csv = turnosToCsv(turnos);
@@ -113,7 +128,7 @@ export function TurnosTab({
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `turnos-${fecha || "hoy"}.csv`;
+    a.download = `turnos-${desde || "inicio"}_${hasta || "fin"}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -142,7 +157,7 @@ export function TurnosTab({
 
       <section className="ad-card">
         <div className="ad-dash-head">
-          <h2>Turnos del día ({turnos.length})</h2>
+          <h2>Turnos ({turnos.length})</h2>
           <button
             type="button"
             className="ad-btn secondary"
@@ -154,11 +169,19 @@ export function TurnosTab({
         </div>
         <div className="ad-row">
           <label className="ad-inline">
-            Fecha
+            Desde
             <input
               type="date"
-              value={fecha}
-              onChange={(e) => setFecha(e.target.value)}
+              value={desde}
+              onChange={(e) => setDesde(e.target.value)}
+            />
+          </label>
+          <label className="ad-inline">
+            Hasta
+            <input
+              type="date"
+              value={hasta}
+              onChange={(e) => setHasta(e.target.value)}
             />
           </label>
           <label className="ad-inline">

@@ -412,6 +412,8 @@ export async function buildApp(opts: BuildAppOptions) {
   app.get<{
     Querystring: {
       fecha?: string;
+      desde?: string;
+      hasta?: string;
       estado?: string;
       fila?: string;
       boxId?: string;
@@ -425,9 +427,23 @@ export async function buildApp(opts: BuildAppOptions) {
       });
     }
     const q = req.query;
-    if (q.fecha !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(q.fecha)) {
+    const fechaRe = /^\d{4}-\d{2}-\d{2}$/;
+    for (const value of [q.fecha, q.desde, q.hasta]) {
+      if (value !== undefined && !fechaRe.test(value)) {
+        return reply.code(400).send({
+          error: {
+            code: "fecha_invalida",
+            message: "Fecha inválida (YYYY-MM-DD)",
+          },
+        });
+      }
+    }
+    if (q.desde && q.hasta && q.desde > q.hasta) {
       return reply.code(400).send({
-        error: { code: "fecha_invalida", message: "Fecha inválida (YYYY-MM-DD)" },
+        error: {
+          code: "rango_invalido",
+          message: "La fecha desde no puede ser mayor que hasta",
+        },
       });
     }
     if (
@@ -441,6 +457,8 @@ export async function buildApp(opts: BuildAppOptions) {
     return {
       turnos: listAdminTurnos(db, clock, {
         fecha: q.fecha,
+        desde: q.desde,
+        hasta: q.hasta,
         estado: q.estado,
         fila: q.fila,
         boxId: q.boxId,

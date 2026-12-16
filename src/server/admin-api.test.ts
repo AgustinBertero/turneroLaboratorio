@@ -351,4 +351,190 @@ describe("API admin", () => {
     });
     expect(sinPin.statusCode).toBe(401);
   });
+
+  it("CRUD filas: lista admin, crea, edita, desactiva y protege X", async () => {
+    const create = await app.inject({
+      method: "POST",
+      url: "/api/admin/filas",
+      headers: { "x-admin-pin": "123456", "content-type": "application/json" },
+      payload: { letra: "Y", nombre: "Rayos", preferencial: true, orden: 9 },
+    });
+    expect(create.statusCode).toBe(201);
+    const filaId = (create.json() as { fila: { id: string } }).fila.id;
+
+    const list = await app.inject({
+      method: "GET",
+      url: "/api/admin/filas",
+      headers: { "x-admin-pin": "123456" },
+    });
+    expect(list.statusCode).toBe(200);
+    const filas = (list.json() as {
+      filas: Array<{
+        id: string;
+        letra: string;
+        nombre: string;
+        preferencial: boolean;
+        activa: boolean;
+        visibleTurnero: boolean;
+      }>;
+    }).filas;
+    const y = filas.find((f) => f.id === filaId)!;
+    expect(y.nombre).toBe("Rayos");
+    expect(y.preferencial).toBe(true);
+    expect(y.activa).toBe(true);
+    // incluye la fila interna X (oculta en turnero)
+    const x = filas.find((f) => f.letra === "X");
+    expect(x?.visibleTurnero).toBe(false);
+
+    const patch = await app.inject({
+      method: "PATCH",
+      url: `/api/admin/filas/${filaId}`,
+      headers: { "x-admin-pin": "123456", "content-type": "application/json" },
+      payload: { nombre: "Rayos X", preferencial: false },
+    });
+    expect(patch.statusCode).toBe(200);
+
+    const del = await app.inject({
+      method: "DELETE",
+      url: `/api/admin/filas/${filaId}`,
+      headers: { "x-admin-pin": "123456" },
+    });
+    expect(del.statusCode).toBe(200);
+
+    const after = await app.inject({
+      method: "GET",
+      url: "/api/admin/filas",
+      headers: { "x-admin-pin": "123456" },
+    });
+    const yAfter = (after.json() as { filas: Array<{ id: string; nombre: string; preferencial: boolean; activa: boolean }> })
+      .filas.find((f) => f.id === filaId)!;
+    expect(yAfter.nombre).toBe("Rayos X");
+    expect(yAfter.preferencial).toBe(false);
+    expect(yAfter.activa).toBe(false);
+
+    const xRow = (after.json() as { filas: Array<{ id: string; letra: string }> })
+      .filas.find((f) => f.letra === "X")!;
+    const delX = await app.inject({
+      method: "DELETE",
+      url: `/api/admin/filas/${xRow.id}`,
+      headers: { "x-admin-pin": "123456" },
+    });
+    expect(delX.statusCode).toBe(400);
+
+    const sinPin = await app.inject({ method: "GET", url: "/api/admin/filas" });
+    expect(sinPin.statusCode).toBe(401);
+  });
+
+  it("CRUD boxes: crea con tipo y filas, edita, desactiva", async () => {
+    const filas = (
+      await app.inject({
+        method: "GET",
+        url: "/api/admin/filas",
+        headers: { "x-admin-pin": "123456" },
+      })
+    ).json() as { filas: Array<{ id: string; letra: string }> };
+    const filaA = filas.filas.find((f) => f.letra === "A")!;
+
+    const create = await app.inject({
+      method: "POST",
+      url: "/api/admin/boxes",
+      headers: { "x-admin-pin": "123456", "content-type": "application/json" },
+      payload: { nombre: "Extracción 9", tipo: "extraccion", filaIds: [filaA.id] },
+    });
+    expect(create.statusCode).toBe(201);
+    const box = (create.json() as {
+      box: { id: string; token: string; tipo: string; filaIds: string[] };
+    }).box;
+    expect(box.tipo).toBe("extraccion");
+    expect(box.filaIds).toEqual([filaA.id]);
+
+    const patch = await app.inject({
+      method: "PATCH",
+      url: `/api/admin/boxes/${box.id}`,
+      headers: { "x-admin-pin": "123456", "content-type": "application/json" },
+      payload: { nombre: "Extracción 10", tipo: "secretaria" },
+    });
+    expect(patch.statusCode).toBe(200);
+
+    const list = await app.inject({
+      method: "GET",
+      url: "/api/admin/boxes",
+      headers: { "x-admin-pin": "123456" },
+    });
+    const boxes = (list.json() as {
+      boxes: Array<{
+        id: string;
+        nombre: string;
+        tipo: string;
+        activo: boolean;
+        filaIds: string[];
+      }>;
+    }).boxes;
+    const edited = boxes.find((b) => b.id === box.id)!;
+    expect(edited.nombre).toBe("Extracción 10");
+    expect(edited.tipo).toBe("secretaria");
+    expect(edited.activo).toBe(true);
+
+    const del = await app.inject({
+      method: "DELETE",
+      url: `/api/admin/boxes/${box.id}`,
+      headers: { "x-admin-pin": "123456" },
+    });
+    expect(del.statusCode).toBe(200);
+
+    const after = await app.inject({
+      method: "GET",
+      url: "/api/admin/boxes",
+      headers: { "x-admin-pin": "123456" },
+    });
+    const inactive = (after.json() as { boxes: Array<{ id: string; activo: boolean }> })
+      .boxes.find((b) => b.id === box.id)!;
+    expect(inactive.activo).toBe(false);
+
+    const byToken = await app.inject({
+      method: "GET",
+      url: `/api/boxes/by-token/${box.token}`,
+    });
+    expect(byToken.statusCode).toBe(404);
+
+    const badTipo = await app.inject({
+      method: "POST",
+      url: "/api/admin/boxes",
+      headers: { "x-admin-pin": "123456", "content-type": "application/json" },
+      payload: { nombre: "Raro", tipo: "otro" },
+    });
+    expect(badTipo.statusCode).toBe(400);
+  });
+
+  it("PUT config con adminPin cambia el PIN y rechaza el anterior", async () => {
+    const change = await app.inject({
+      method: "PUT",
+      url: "/api/admin/config",
+      headers: { "x-admin-pin": "123456", "content-type": "application/json" },
+      payload: { adminPin: "654321" },
+    });
+    expect(change.statusCode).toBe(200);
+
+    const oldPin = await app.inject({
+      method: "GET",
+      url: "/api/admin/config",
+      headers: { "x-admin-pin": "123456" },
+    });
+    expect(oldPin.statusCode).toBe(401);
+
+    const newPin = await app.inject({
+      method: "GET",
+      url: "/api/admin/config",
+      headers: { "x-admin-pin": "654321" },
+    });
+    expect(newPin.statusCode).toBe(200);
+
+    const short = await app.inject({
+      method: "PUT",
+      url: "/api/admin/config",
+      headers: { "x-admin-pin": "654321", "content-type": "application/json" },
+      payload: { adminPin: "12" },
+    });
+    expect(short.statusCode).toBe(400);
+  });
 });

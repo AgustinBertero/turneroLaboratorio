@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { turnosToCsv, type CsvTurno } from "@shared/csv";
 
 type Stats = {
   fecha: string;
@@ -64,12 +63,6 @@ type RangoDia = {
   picoCantidad: number;
 };
 
-type TurnoRow = CsvTurno & {
-  id: string;
-  derivado: boolean;
-  fechaDia: string;
-};
-
 function fmtTime(iso: string | null): string {
   if (!iso) return "—";
   const d = new Date(iso);
@@ -110,10 +103,6 @@ export function Dashboard({
   const [stats, setStats] = useState<Stats | null>(null);
   const [rangoDias, setRangoDias] = useState(7);
   const [rango, setRango] = useState<RangoDia[]>([]);
-  const [turnos, setTurnos] = useState<TurnoRow[]>([]);
-  const [estado, setEstado] = useState("");
-  const [fila, setFila] = useState("");
-  const [q, setQ] = useState("");
   const [auto, setAuto] = useState(true);
   const [tick, setTick] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -128,55 +117,37 @@ export function Dashboard({
 
   useEffect(() => {
     let cancelled = false;
-    const timer = window.setTimeout(
-      () => {
-        void (async () => {
-          try {
-            const qs = fecha ? `?fecha=${encodeURIComponent(fecha)}` : "";
-            const sRes = await fetch(`/api/admin/stats${qs}`, {
-              headers: headers(),
-            });
-            if (!sRes.ok) {
-              if (!cancelled) setError("No se pudieron cargar las estadísticas");
-              return;
-            }
-            const s = (await sRes.json()) as Stats;
-            const turnosQs = new URLSearchParams();
-            turnosQs.set("fecha", s.fecha);
-            if (estado) turnosQs.set("estado", estado);
-            if (fila) turnosQs.set("fila", fila);
-            if (q.trim()) turnosQs.set("q", q.trim());
-            const [rRes, tRes] = await Promise.all([
-              fetch(`/api/admin/stats/rango?dias=${rangoDias}`, {
-                headers: headers(),
-              }),
-              fetch(`/api/admin/turnos?${turnosQs.toString()}`, {
-                headers: headers(),
-              }),
-            ]);
-            if (cancelled) return;
-            if (!rRes.ok || !tRes.ok) {
-              setError("No se pudo cargar el dashboard");
-              return;
-            }
-            const r = (await rRes.json()) as { dias: RangoDia[] };
-            const t = (await tRes.json()) as { turnos: TurnoRow[] };
-            setError(null);
-            setStats(s);
-            setRango(r.dias);
-            setTurnos(t.turnos);
-          } catch {
-            if (!cancelled) setError("Sin conexión con el servidor");
-          }
-        })();
-      },
-      q.trim() ? 250 : 0,
-    );
+    void (async () => {
+      try {
+        const qs = fecha ? `?fecha=${encodeURIComponent(fecha)}` : "";
+        const sRes = await fetch(`/api/admin/stats${qs}`, {
+          headers: headers(),
+        });
+        if (!sRes.ok) {
+          if (!cancelled) setError("No se pudieron cargar las estadísticas");
+          return;
+        }
+        const s = (await sRes.json()) as Stats;
+        const rRes = await fetch(`/api/admin/stats/rango?dias=${rangoDias}`, {
+          headers: headers(),
+        });
+        if (cancelled) return;
+        if (!rRes.ok) {
+          setError("No se pudo cargar el histórico");
+          return;
+        }
+        const r = (await rRes.json()) as { dias: RangoDia[] };
+        setError(null);
+        setStats(s);
+        setRango(r.dias);
+      } catch {
+        if (!cancelled) setError("Sin conexión con el servidor");
+      }
+    })();
     return () => {
       cancelled = true;
-      window.clearTimeout(timer);
     };
-  }, [fecha, rangoDias, estado, fila, q, tick, headers]);
+  }, [fecha, rangoDias, tick, headers]);
 
   const comparativa = useMemo(() => {
     const tipos: Array<"secretaria" | "extraccion"> = [
@@ -216,17 +187,6 @@ export function Dashboard({
     () => Math.max(1, ...rango.map((d) => d.emitidos)),
     [rango],
   );
-
-  function exportCsv() {
-    const csv = turnosToCsv(turnos);
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `turnos-${stats?.fecha ?? "dia"}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-  }
 
   const fechaInput = fecha || stats?.fecha || "";
 
@@ -532,90 +492,6 @@ export function Dashboard({
         )}
       </section>
 
-      <section className="ad-card">
-        <div className="ad-dash-head">
-          <h2>Turnos del día ({turnos.length})</h2>
-          <button
-            type="button"
-            className="ad-btn secondary"
-            onClick={exportCsv}
-            disabled={turnos.length === 0}
-          >
-            Exportar CSV
-          </button>
-        </div>
-        <div className="ad-row">
-          <label className="ad-inline">
-            Estado
-            <select value={estado} onChange={(e) => setEstado(e.target.value)}>
-              <option value="">Todos</option>
-              <option value="esperando">Esperando</option>
-              <option value="llamado">Llamado</option>
-              <option value="atendido">Atendido</option>
-              <option value="ausente">Ausente</option>
-            </select>
-          </label>
-          <label className="ad-inline">
-            Fila
-            <select value={fila} onChange={(e) => setFila(e.target.value)}>
-              <option value="">Todas</option>
-              {(stats?.porFila ?? []).map((f) => (
-                <option key={f.letra} value={f.letra}>
-                  {f.letra} · {f.nombre}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="ad-inline" style={{ flex: 2 }}>
-            Buscar apellido o número
-            <input
-              type="search"
-              value={q}
-              placeholder="Ej. Pérez o A-001"
-              onChange={(e) => setQ(e.target.value)}
-            />
-          </label>
-        </div>
-        {turnos.length === 0 ? (
-          <p className="ad-muted">No hay turnos con esos filtros.</p>
-        ) : (
-          <div className="ad-table-wrap">
-            <table className="ad-table">
-              <thead>
-                <tr>
-                  <th>Número</th>
-                  <th>Apellido</th>
-                  <th>Fila</th>
-                  <th>Box</th>
-                  <th>Estado</th>
-                  <th>Impreso</th>
-                  <th>Emitido</th>
-                  <th>Llamado</th>
-                  <th>Cerrado</th>
-                </tr>
-              </thead>
-              <tbody>
-                {turnos.slice(0, 200).map((t) => (
-                  <tr key={t.id}>
-                    <td className="ad-mono">{t.numeroPublico}</td>
-                    <td>{t.apellido ?? "—"}</td>
-                    <td>
-                      {t.filaLetra}
-                      {t.derivado ? " · derivado" : ""}
-                    </td>
-                    <td>{t.boxNombre ?? "—"}</td>
-                    <td>{t.estado}</td>
-                    <td>{t.impreso ? "sí" : "no"}</td>
-                    <td>{fmtTime(t.emitidoEn)}</td>
-                    <td>{fmtTime(t.llamadoEn)}</td>
-                    <td>{fmtTime(t.cerradoEn)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
     </>
   );
 }

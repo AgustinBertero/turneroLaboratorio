@@ -537,4 +537,53 @@ describe("API admin", () => {
     });
     expect(short.statusCode).toBe(400);
   });
+
+  it("lista turnos por rango desde/hasta", async () => {
+    const filas = (
+      await app.inject({ method: "GET", url: "/api/filas" })
+    ).json() as { filas: Array<{ id: string; letra: string }> };
+    const a = filas.filas.find((f) => f.letra === "A")!;
+    await app.inject({
+      method: "POST",
+      url: "/api/turnos",
+      payload: { filaId: a.id },
+    });
+
+    const hoy = (
+      await app.inject({
+        method: "GET",
+        url: "/api/admin/stats",
+        headers: { "x-admin-pin": "123456" },
+      })
+    ).json() as { fecha: string };
+
+    const enRango = await app.inject({
+      method: "GET",
+      url: `/api/admin/turnos?desde=2020-01-01&hasta=${hoy.fecha}`,
+      headers: { "x-admin-pin": "123456" },
+    });
+    expect(enRango.statusCode).toBe(200);
+    expect((enRango.json() as { turnos: unknown[] }).turnos).toHaveLength(1);
+
+    const fuera = await app.inject({
+      method: "GET",
+      url: "/api/admin/turnos?desde=2020-01-01&hasta=2020-01-02",
+      headers: { "x-admin-pin": "123456" },
+    });
+    expect((fuera.json() as { turnos: unknown[] }).turnos).toHaveLength(0);
+
+    const soloDesde = await app.inject({
+      method: "GET",
+      url: `/api/admin/turnos?desde=${hoy.fecha}`,
+      headers: { "x-admin-pin": "123456" },
+    });
+    expect((soloDesde.json() as { turnos: unknown[] }).turnos).toHaveLength(1);
+
+    const mala = await app.inject({
+      method: "GET",
+      url: "/api/admin/turnos?desde=12/12/2026",
+      headers: { "x-admin-pin": "123456" },
+    });
+    expect(mala.statusCode).toBe(400);
+  });
 });

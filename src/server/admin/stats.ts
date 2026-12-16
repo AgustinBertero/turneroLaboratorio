@@ -325,6 +325,8 @@ export function listAdminTurnos(
   clock: Clock,
   params: {
     fecha?: string;
+    desde?: string;
+    hasta?: string;
     estado?: string;
     fila?: string;
     boxId?: string;
@@ -332,10 +334,23 @@ export function listAdminTurnos(
     limit?: number;
   },
 ): AdminTurnoRow[] {
-  const fecha =
-    params.fecha ?? fechaDiaEn(clock.now(), APP_DEFAULTS.timezone);
-  const where: string[] = ["t.fecha_dia = ?"];
-  const args: unknown[] = [fecha];
+  const where: string[] = [];
+  const args: unknown[] = [];
+  if (params.desde || params.hasta) {
+    if (params.desde) {
+      where.push("t.fecha_dia >= ?");
+      args.push(params.desde);
+    }
+    if (params.hasta) {
+      where.push("t.fecha_dia <= ?");
+      args.push(params.hasta);
+    }
+  } else {
+    const fecha =
+      params.fecha ?? fechaDiaEn(clock.now(), APP_DEFAULTS.timezone);
+    where.push("t.fecha_dia = ?");
+    args.push(fecha);
+  }
   if (params.estado) {
     where.push("t.estado = ?");
     args.push(params.estado);

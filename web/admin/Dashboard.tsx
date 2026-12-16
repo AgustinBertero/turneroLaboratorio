@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { rangoToCsv } from "@shared/dashboard-csv";
 
 type Stats = {
   fecha: string;
@@ -207,6 +208,27 @@ export function Dashboard({
     () => Math.max(1, ...rango.map((d) => d.emitidos)),
     [rango],
   );
+  const maxPicoTotal = useMemo(
+    () =>
+      Math.max(
+        1,
+        ...(stats?.picosPorHora ?? []).map(
+          (p) => p.emitidos + p.llamados + p.atendidos,
+        ),
+      ),
+    [stats],
+  );
+
+  function exportRangoCsv() {
+    const csv = rangoToCsv(rango);
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `dashboard-${stats?.desde ?? "inicio"}_${stats?.hasta ?? "fin"}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
 
 
   return (
@@ -262,6 +284,14 @@ export function Dashboard({
               onClick={refresh}
             >
               Actualizar
+            </button>
+            <button
+              type="button"
+              className="ad-btn secondary"
+              onClick={exportRangoCsv}
+              disabled={rango.length === 0}
+            >
+              Exportar CSV
             </button>
           </div>
         </div>
@@ -459,10 +489,25 @@ export function Dashboard({
               {stats.picosPorHora.map((p) => (
                 <div className="ad-bars-row" key={p.hora}>
                   <span className="ad-bars-label">{p.hora}:00</span>
-                  <div className="ad-bars-track">
-                    <Bar value={p.emitidos} max={maxPico} tone="brand" />
-                    <Bar value={p.llamados} max={maxPico} tone="grey" />
-                    <Bar value={p.atendidos} max={maxPico} tone="warn" />
+                  <div className="ad-stack" aria-hidden="true">
+                    <span
+                      className="ad-stack-seg brand"
+                      style={{
+                        width: `${Math.round((p.emitidos / maxPicoTotal) * 100)}%`,
+                      }}
+                    />
+                    <span
+                      className="ad-stack-seg grey"
+                      style={{
+                        width: `${Math.round((p.llamados / maxPicoTotal) * 100)}%`,
+                      }}
+                    />
+                    <span
+                      className="ad-stack-seg warn"
+                      style={{
+                        width: `${Math.round((p.atendidos / maxPicoTotal) * 100)}%`,
+                      }}
+                    />
                   </div>
                   <span className="ad-bars-num">
                     {p.emitidos} / {p.llamados} / {p.atendidos}

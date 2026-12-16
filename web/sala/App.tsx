@@ -34,11 +34,24 @@ export function App() {
   const [unlocked, setUnlocked] = useState(false);
   const [conn, setConn] = useState<SalaConnStatus>("connecting");
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [mensaje, setMensaje] = useState("");
+  const [now, setNow] = useState(() => new Date());
   const audioCtx = useRef<AudioContext | null>(null);
   const lastAnnounced = useRef<string | null>(null);
 
   useEffect(() => {
     void applyThemeFromApi();
+    void fetch("/api/theme")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { salaMensaje?: string } | null) => {
+        if (data?.salaMensaje !== undefined) setMensaje(data.salaMensaje);
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), 15000);
+    return () => window.clearInterval(id);
   }, []);
 
   useEffect(() => {
@@ -103,6 +116,12 @@ export function App() {
 
   const recientes = snap.recientes.slice(0, RECIENTES_VISIBLE);
   const titulo = tituloSalaVista(VISTA);
+  const reloj = new Intl.DateTimeFormat("es-AR", {
+    timeZone: "America/Argentina/Cordoba",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(now);
 
   return (
     <div className="sala">
@@ -127,7 +146,16 @@ export function App() {
         {VISTA !== "todas" ? (
           <span className="sala-vista">{titulo}</span>
         ) : null}
+        <span className="sala-reloj" aria-label="Hora actual">
+          {reloj}
+        </span>
       </header>
+
+      {mensaje.trim() ? (
+        <div className="sala-aviso" role="status">
+          {mensaje}
+        </div>
+      ) : null}
 
       <div className="sala-body">
         <main className="sala-main">

@@ -32,6 +32,7 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const [tab, setTab] = useState<TabId>(initialTab);
+  const [version, setVersion] = useState("");
 
   const headers = useCallback(
     () => ({
@@ -43,6 +44,12 @@ export function App() {
 
   useEffect(() => {
     void applyThemeFromApi();
+    void fetch("/api/health")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { version?: string; commit?: string } | null) => {
+        if (d?.version) setVersion(`v${d.version} · ${d.commit ?? "local"}`);
+      })
+      .catch(() => {});
   }, []);
 
   function selectTab(id: TabId) {
@@ -112,7 +119,12 @@ export function App() {
         <img src="/brand/logo-lbc-white.png" alt="LBC" />
         <div>
           <h1>Administración</h1>
-          <div className="ad-muted">Laboratorio Bioquímico Central</div>
+          <div className="ad-muted">
+            Laboratorio Bioquímico Central
+            {version ? (
+              <span className="ad-version"> · {version}</span>
+            ) : null}
+          </div>
         </div>
         <button
           type="button"

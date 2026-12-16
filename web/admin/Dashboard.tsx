@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 type Stats = {
   fecha: string;
+  desde: string;
+  hasta: string;
   totales: {
     emitidos: number;
     atendidos: number;
@@ -94,12 +96,22 @@ function Bar({
   );
 }
 
+function hoyCordoba(): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Argentina/Cordoba",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
+
 export function Dashboard({
   headers,
 }: {
   headers: () => Record<string, string>;
 }) {
-  const [fecha, setFecha] = useState("");
+  const [desde, setDesde] = useState(hoyCordoba);
+  const [hasta, setHasta] = useState(hoyCordoba);
   const [stats, setStats] = useState<Stats | null>(null);
   const [rangoDias, setRangoDias] = useState(7);
   const [rango, setRango] = useState<RangoDia[]>([]);
@@ -119,8 +131,16 @@ export function Dashboard({
     let cancelled = false;
     void (async () => {
       try {
-        const qs = fecha ? `?fecha=${encodeURIComponent(fecha)}` : "";
-        const sRes = await fetch(`/api/admin/stats${qs}`, {
+        if (desde && hasta && desde > hasta) {
+          if (!cancelled) {
+            setError("La fecha «desde» no puede ser mayor que «hasta»");
+          }
+          return;
+        }
+        const qs = new URLSearchParams();
+        if (desde) qs.set("desde", desde);
+        if (hasta) qs.set("hasta", hasta);
+        const sRes = await fetch(`/api/admin/stats?${qs.toString()}`, {
           headers: headers(),
         });
         if (!sRes.ok) {
@@ -147,7 +167,7 @@ export function Dashboard({
     return () => {
       cancelled = true;
     };
-  }, [fecha, rangoDias, tick, headers]);
+  }, [desde, hasta, rangoDias, tick, headers]);
 
   const comparativa = useMemo(() => {
     const tipos: Array<"secretaria" | "extraccion"> = [
@@ -188,20 +208,34 @@ export function Dashboard({
     [rango],
   );
 
-  const fechaInput = fecha || stats?.fecha || "";
 
   return (
     <>
       <section className="ad-card">
         <div className="ad-dash-head">
-          <h2>Dashboard · {stats?.fecha ?? "—"}</h2>
+          <h2>
+            Dashboard ·{" "}
+            {stats
+              ? stats.desde === stats.hasta
+                ? stats.desde
+                : `${stats.desde} → ${stats.hasta}`
+              : "—"}
+          </h2>
           <div className="ad-row" style={{ gap: "0.5rem" }}>
             <label className="ad-inline">
-              Fecha
+              Desde
               <input
                 type="date"
-                value={fechaInput}
-                onChange={(e) => setFecha(e.target.value)}
+                value={desde}
+                onChange={(e) => setDesde(e.target.value)}
+              />
+            </label>
+            <label className="ad-inline">
+              Hasta
+              <input
+                type="date"
+                value={hasta}
+                onChange={(e) => setHasta(e.target.value)}
               />
             </label>
             <label className="ad-inline">
@@ -465,7 +499,10 @@ export function Dashboard({
                       <button
                         type="button"
                         className="ad-link"
-                        onClick={() => setFecha(d.fecha)}
+                        onClick={() => {
+                          setDesde(d.fecha);
+                          setHasta(d.fecha);
+                        }}
                         title="Ver ese día"
                       >
                         {d.fecha}

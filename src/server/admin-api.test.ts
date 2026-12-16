@@ -586,4 +586,57 @@ describe("API admin", () => {
     });
     expect(mala.statusCode).toBe(400);
   });
+
+  it("stats principales aceptan rango desde/hasta", async () => {
+    const filas = (
+      await app.inject({ method: "GET", url: "/api/filas" })
+    ).json() as { filas: Array<{ id: string; letra: string }> };
+    const a = filas.filas.find((f) => f.letra === "A")!;
+    await app.inject({
+      method: "POST",
+      url: "/api/turnos",
+      payload: { filaId: a.id },
+    });
+
+    const hoy = (
+      await app.inject({
+        method: "GET",
+        url: "/api/admin/stats",
+        headers: { "x-admin-pin": "123456" },
+      })
+    ).json() as { fecha: string };
+
+    const enRango = await app.inject({
+      method: "GET",
+      url: `/api/admin/stats?desde=2020-01-01&hasta=${hoy.fecha}`,
+      headers: { "x-admin-pin": "123456" },
+    });
+    expect(enRango.statusCode).toBe(200);
+    const body = enRango.json() as {
+      fecha: string;
+      desde: string;
+      hasta: string;
+      totales: { emitidos: number; enEsperaAhora: number };
+    };
+    expect(body.desde).toBe("2020-01-01");
+    expect(body.hasta).toBe(hoy.fecha);
+    expect(body.totales.emitidos).toBe(1);
+    expect(body.totales.enEsperaAhora).toBe(1);
+
+    const fuera = await app.inject({
+      method: "GET",
+      url: "/api/admin/stats?desde=2020-01-01&hasta=2020-01-02",
+      headers: { "x-admin-pin": "123456" },
+    });
+    expect((fuera.json() as { totales: { emitidos: number } }).totales.emitidos).toBe(
+      0,
+    );
+
+    const invalido = await app.inject({
+      method: "GET",
+      url: "/api/admin/stats?desde=2026-12-10&hasta=2026-12-01",
+      headers: { "x-admin-pin": "123456" },
+    });
+    expect(invalido.statusCode).toBe(400);
+  });
 });

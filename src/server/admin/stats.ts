@@ -15,10 +15,12 @@ export type AdminStats = ReturnType<typeof getAdminStats>;
 export function getAdminStats(
   db: Database.Database,
   clock: Clock,
-  opts?: { fecha?: string },
+  opts?: { fecha?: string; desde?: string; hasta?: string },
 ) {
-  const fecha =
-    opts?.fecha ?? fechaDiaEn(clock.now(), APP_DEFAULTS.timezone);
+  const hoy = fechaDiaEn(clock.now(), APP_DEFAULTS.timezone);
+  const fecha = opts?.fecha ?? hoy;
+  const desde = opts?.desde ?? opts?.fecha ?? hoy;
+  const hasta = opts?.hasta ?? opts?.fecha ?? hoy;
 
   const porFila = (
     db
@@ -37,12 +39,12 @@ export function getAdminStats(
                          THEN (julianday(t.cerrado_en) - julianday(t.llamado_en)) * 1440
                          END) AS atencionPromedioMin
          FROM filas f
-         LEFT JOIN turnos t ON t.fila_id = f.id AND t.fecha_dia = ?
+         LEFT JOIN turnos t ON t.fila_id = f.id AND t.fecha_dia BETWEEN ? AND ?
          WHERE f.activa = 1
          GROUP BY f.id
          ORDER BY f.orden ASC, f.letra ASC`,
       )
-      .all(fecha) as Array<{
+      .all(desde, hasta) as Array<{
       letra: string;
       nombre: string;
       emitidos: number;
@@ -80,12 +82,12 @@ export function getAdminStats(
                          THEN (julianday(t.cerrado_en) - julianday(t.llamado_en)) * 1440
                          END) AS atencionPromedioMin
          FROM boxes b
-         LEFT JOIN turnos t ON t.box_id = b.id AND t.fecha_dia = ?
+         LEFT JOIN turnos t ON t.box_id = b.id AND t.fecha_dia BETWEEN ? AND ?
          WHERE b.activo = 1
          GROUP BY b.id
          ORDER BY b.nombre ASC`,
       )
-      .all(fecha) as Array<{
+      .all(desde, hasta) as Array<{
       id: string;
       nombre: string;
       tipo: string;
@@ -112,20 +114,20 @@ export function getAdminStats(
     .prepare(
       `SELECT (julianday(t.llamado_en) - julianday(t.emitido_en)) * 24 * 60 AS mins
        FROM turnos t
-       WHERE t.fecha_dia = ? AND t.llamado_en IS NOT NULL`,
+       WHERE t.fecha_dia BETWEEN ? AND ? AND t.llamado_en IS NOT NULL`,
     )
-    .all(fecha) as Array<{ mins: number }>;
+    .all(desde, hasta) as Array<{ mins: number }>;
 
   const attnRows = db
     .prepare(
       `SELECT (julianday(t.cerrado_en) - julianday(t.llamado_en)) * 24 * 60 AS mins
        FROM turnos t
-       WHERE t.fecha_dia = ?
+       WHERE t.fecha_dia BETWEEN ? AND ?
          AND t.llamado_en IS NOT NULL
          AND t.cerrado_en IS NOT NULL
          AND t.estado = 'atendido'`,
     )
-    .all(fecha) as Array<{ mins: number }>;
+    .all(desde, hasta) as Array<{ mins: number }>;
 
   const avg = (rows: Array<{ mins: number }>) =>
     rows.length
@@ -136,25 +138,25 @@ export function getAdminStats(
   const emitidosHora = db
     .prepare(
       `SELECT strftime('%H', emitido_en, '-3 hours') AS hora, COUNT(*) AS n
-       FROM turnos WHERE fecha_dia = ?
+       FROM turnos WHERE fecha_dia BETWEEN ? AND ?
        GROUP BY hora`,
     )
-    .all(fecha) as Array<{ hora: string; n: number }>;
+    .all(desde, hasta) as Array<{ hora: string; n: number }>;
   const llamadosHora = db
     .prepare(
       `SELECT strftime('%H', llamado_en, '-3 hours') AS hora, COUNT(*) AS n
-       FROM turnos WHERE fecha_dia = ? AND llamado_en IS NOT NULL
+       FROM turnos WHERE fecha_dia BETWEEN ? AND ? AND llamado_en IS NOT NULL
        GROUP BY hora`,
     )
-    .all(fecha) as Array<{ hora: string; n: number }>;
+    .all(desde, hasta) as Array<{ hora: string; n: number }>;
   const atendidosHora = db
     .prepare(
       `SELECT strftime('%H', cerrado_en, '-3 hours') AS hora, COUNT(*) AS n
        FROM turnos
-       WHERE fecha_dia = ? AND estado = 'atendido' AND cerrado_en IS NOT NULL
+       WHERE fecha_dia BETWEEN ? AND ? AND estado = 'atendido' AND cerrado_en IS NOT NULL
        GROUP BY hora`,
     )
-    .all(fecha) as Array<{ hora: string; n: number }>;
+    .all(desde, hasta) as Array<{ hora: string; n: number }>;
 
   const horas = new Map<
     string,
@@ -182,13 +184,12 @@ export function getAdminStats(
          COUNT(*) AS emitidos,
          SUM(CASE WHEN estado = 'atendido' THEN 1 ELSE 0 END) AS atendidos,
          SUM(CASE WHEN estado = 'ausente' THEN 1 ELSE 0 END) AS ausentes,
-         SUM(CASE WHEN estado = 'esperando' THEN 1 ELSE 0 END) AS enEsperaAhora,
          SUM(CASE WHEN estado = 'llamado' THEN 1 ELSE 0 END) AS llamadosAhora,
          SUM(CASE WHEN derivado_desde_turno_id IS NOT NULL THEN 1 ELSE 0 END) AS derivados,
          SUM(CASE WHEN impreso = 0 THEN 1 ELSE 0 END) AS impresionFallida
-       FROM turnos WHERE fecha_dia = ?`,
+       FROM turnos WHERE fecha_dia BETWEEN ? AND ?`,
     )
-    .get(fecha) as {
+    .get(desde, hasta) as {
     emitidos: number;
     atendidos: number | null;
     ausentes: number | null;
@@ -202,7 +203,14 @@ export function getAdminStats(
     emitidos: Number(counts.emitidos) || 0,
     atendidos: Number(counts.atendidos) || 0,
     ausentes: Number(counts.ausentes) || 0,
-    enEsperaAhora: Number(counts.enEsperaAhora) || 0,
+    enEsperaAhora: (
+      db
+        .prepare(
+          `SELECT COUNT(*) AS n FROM turnos
+           WHERE estado = 'esperando' AND fecha_dia = ?`,
+        )
+        .get(hoy) as { n: number }
+    ).n,
     derivados: Number(counts.derivados) || 0,
     impresionFallida: Number(counts.impresionFallida) || 0,
     tasaAusenciaPct: 0,
@@ -224,7 +232,7 @@ export function getAdminStats(
        WHERE t.estado = 'llamado' AND t.fecha_dia = ?
        ORDER BY t.llamado_en DESC`,
     )
-    .all(fecha) as Array<{
+    .all(hoy) as Array<{
     id: string;
     numeroPublico: string;
     apellido: string | null;
@@ -237,6 +245,8 @@ export function getAdminStats(
 
   return {
     fecha,
+    desde,
+    hasta,
     totales,
     porFila,
     porBox,

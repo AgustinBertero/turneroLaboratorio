@@ -26,10 +26,14 @@ export function getAdminStats(
     db
       .prepare(
         `SELECT f.letra AS letra, f.nombre AS nombre,
+                f.visible_turnero AS visibleTurnero,
                 COUNT(t.id) AS emitidos,
                 SUM(CASE WHEN t.estado = 'atendido' THEN 1 ELSE 0 END) AS atendidos,
                 SUM(CASE WHEN t.estado = 'ausente' THEN 1 ELSE 0 END) AS ausentes,
-                SUM(CASE WHEN t.estado = 'esperando' THEN 1 ELSE 0 END) AS esperandoAhora,
+                (SELECT COUNT(*) FROM turnos t2
+                 WHERE t2.fila_id = f.id
+                   AND t2.estado = 'esperando'
+                   AND t2.fecha_dia = ?) AS esperandoAhora,
                 AVG(CASE WHEN t.llamado_en IS NOT NULL
                          THEN (julianday(t.llamado_en) - julianday(t.emitido_en)) * 1440
                          END) AS esperaPromedioMin,
@@ -44,9 +48,10 @@ export function getAdminStats(
          GROUP BY f.id
          ORDER BY f.orden ASC, f.letra ASC`,
       )
-      .all(desde, hasta) as Array<{
+      .all(hoy, desde, hasta) as Array<{
       letra: string;
       nombre: string;
+      visibleTurnero: number;
       emitidos: number;
       atendidos: number;
       ausentes: number;
@@ -57,6 +62,7 @@ export function getAdminStats(
   ).map((r) => ({
     letra: r.letra,
     nombre: r.nombre,
+    visibleTurnero: Boolean(r.visibleTurnero),
     emitidos: Number(r.emitidos) || 0,
     atendidos: Number(r.atendidos) || 0,
     ausentes: Number(r.ausentes) || 0,

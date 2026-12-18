@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { rangoToCsv } from "@shared/dashboard-csv";
+import {
+  filasTabla,
+  horaRangoLabel,
+  rangoVacio,
+  sinDatosStats,
+} from "@shared/admin-charts";
+import { AreaDonut, TrendChart } from "./Charts";
 
 type Stats = {
   fecha: string;
@@ -17,6 +24,7 @@ type Stats = {
   porFila: Array<{
     letra: string;
     nombre: string;
+    visibleTurnero?: boolean;
     emitidos: number;
     atendidos: number;
     ausentes: number;
@@ -196,13 +204,23 @@ export function Dashboard({
     });
   }, [stats]);
 
-  const maxPico = useMemo(
-    () => Math.max(1, ...(stats?.picosPorHora ?? []).map((p) => p.emitidos)),
+  const atendidosArea = useMemo(
+    () => ({
+      secretaria:
+        comparativa.find((c) => c.tipo === "secretaria")?.atendidos ?? 0,
+      extraccion:
+        comparativa.find((c) => c.tipo === "extraccion")?.atendidos ?? 0,
+    }),
+    [comparativa],
+  );
+
+  const filasVisibles = useMemo(
+    () => filasTabla(stats?.porFila ?? []),
     [stats],
   );
   const maxFila = useMemo(
-    () => Math.max(1, ...(stats?.porFila ?? []).map((p) => p.emitidos)),
-    [stats],
+    () => Math.max(1, ...filasVisibles.map((p) => p.emitidos)),
+    [filasVisibles],
   );
   const maxRango = useMemo(
     () => Math.max(1, ...rango.map((d) => d.emitidos)),
@@ -219,6 +237,17 @@ export function Dashboard({
     [stats],
   );
 
+  const vacioRango = useMemo(
+    () =>
+      stats !== null &&
+      sinDatosStats(stats.totales) &&
+      stats.llamadosAhora.length === 0,
+    [stats],
+  );
+  const vacioHistorico = useMemo(() => rango.length > 0 && rangoVacio(rango), [
+    rango,
+  ]);
+
   function exportRangoCsv() {
     const csv = rangoToCsv(rango);
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
@@ -229,7 +258,6 @@ export function Dashboard({
     a.click();
     URL.revokeObjectURL(url);
   }
-
 
   return (
     <>
@@ -289,7 +317,7 @@ export function Dashboard({
               type="button"
               className="ad-btn secondary"
               onClick={exportRangoCsv}
-              disabled={rango.length === 0}
+              disabled={rango.length === 0 || vacioHistorico}
             >
               Exportar CSV
             </button>
@@ -298,9 +326,19 @@ export function Dashboard({
 
         {error ? <div className="ad-error">{error}</div> : null}
 
-        {stats ? (
+        {!stats ? (
+          <p className="ad-muted">Cargando…</p>
+        ) : vacioRango ? (
+          <div className="ad-empty" role="status">
+            <h3>Aún no hay turnos en este rango</h3>
+            <p>
+              Probá ampliar las fechas (Desde / Hasta) o esperá el primer
+              ticket del día.
+            </p>
+          </div>
+        ) : (
           <>
-            <div className="ad-stats">
+            <div className="ad-kpis-main">
               <div className="ad-stat">
                 <div className="n">{stats.totales.emitidos}</div>
                 <div className="l">Emitidos</div>
@@ -313,10 +351,12 @@ export function Dashboard({
                 <div className="n">{stats.totales.ausentes}</div>
                 <div className="l">Ausentes</div>
               </div>
-              <div className="ad-stat">
+              <div className="ad-stat ad-stat-hero">
                 <div className="n">{stats.totales.enEsperaAhora}</div>
                 <div className="l">En espera ahora</div>
               </div>
+            </div>
+            <div className="ad-kpis-secondary">
               <div className="ad-stat">
                 <div className="n">{stats.totales.derivados}</div>
                 <div className="l">Derivados</div>
@@ -364,131 +404,151 @@ export function Dashboard({
               )}
             </div>
           </>
-        ) : (
-          <p className="ad-muted">Cargando…</p>
         )}
       </section>
 
-      {stats ? (
+      {stats && !vacioRango ? (
         <section className="ad-card">
           <h2>Comparativa por área</h2>
-          <div className="ad-compare">
-            {comparativa.map((c) => (
-              <div className="ad-call" key={c.tipo}>
-                <div className="who">{c.label}</div>
-                <div className="ad-muted">{c.cajas} boxes</div>
-                <div className="ad-kv">
-                  <span>Llamados</span>
-                  <strong>{c.llamados}</strong>
+          <div className="ad-compare-layout">
+            <AreaDonut
+              secretaria={atendidosArea.secretaria}
+              extraccion={atendidosArea.extraccion}
+            />
+            <div className="ad-compare">
+              {comparativa.map((c) => (
+                <div className="ad-call" key={c.tipo}>
+                  <div className="who">{c.label}</div>
+                  <div className="ad-muted">{c.cajas} boxes</div>
+                  <div className="ad-kv">
+                    <span>Llamados</span>
+                    <strong>{c.llamados}</strong>
+                  </div>
+                  <div className="ad-kv">
+                    <span>Atendidos</span>
+                    <strong>{c.atendidos}</strong>
+                  </div>
+                  <div className="ad-kv">
+                    <span>Ausentes</span>
+                    <strong>{c.ausentes}</strong>
+                  </div>
+                  <div className="ad-kv">
+                    <span>Atención prom.</span>
+                    <strong>{c.atencionPromedioMin.toFixed(1)} min</strong>
+                  </div>
                 </div>
-                <div className="ad-kv">
-                  <span>Atendidos</span>
-                  <strong>{c.atendidos}</strong>
-                </div>
-                <div className="ad-kv">
-                  <span>Ausentes</span>
-                  <strong>{c.ausentes}</strong>
-                </div>
-                <div className="ad-kv">
-                  <span>Atención prom.</span>
-                  <strong>{c.atencionPromedioMin.toFixed(1)} min</strong>
-                </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         </section>
       ) : null}
 
-      {stats ? (
+      {stats && !vacioRango ? (
         <section className="ad-card">
           <h2>Por fila</h2>
-          <div className="ad-table-wrap">
-            <table className="ad-table">
-              <thead>
-                <tr>
-                  <th>Fila</th>
-                  <th>Emitidos</th>
-                  <th>Atendidos</th>
-                  <th>Ausentes</th>
-                  <th>Esperando</th>
-                  <th>Espera prom.</th>
-                  <th>Atención prom.</th>
-                </tr>
-              </thead>
-              <tbody>
-                {stats.porFila.map((r) => (
-                  <tr key={r.letra}>
-                    <td>
-                      {r.letra} · {r.nombre}
-                    </td>
-                    <td>
-                      <div className="ad-cell-bar">
-                        <span>{r.emitidos}</span>
-                        <Bar value={r.emitidos} max={maxFila} />
-                      </div>
-                    </td>
-                    <td>{r.atendidos}</td>
-                    <td>{r.ausentes}</td>
-                    <td>{r.esperandoAhora}</td>
-                    <td>{r.esperaPromedioMin} min</td>
-                    <td>{r.atencionPromedioMin} min</td>
+          {filasVisibles.length === 0 ? (
+            <p className="ad-muted">No hay filas activas para mostrar.</p>
+          ) : (
+            <div className="ad-table-wrap">
+              <table className="ad-table">
+                <thead>
+                  <tr>
+                    <th>Fila</th>
+                    <th>Emitidos</th>
+                    <th>Atendidos</th>
+                    <th>Ausentes</th>
+                    <th>Esperando</th>
+                    <th>Espera prom.</th>
+                    <th>Atención prom.</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {filasVisibles.map((r) => (
+                    <tr key={r.letra}>
+                      <td>
+                        {r.letra} · {r.nombre}
+                      </td>
+                      <td>
+                        <div className="ad-cell-bar">
+                          <span>{r.emitidos}</span>
+                          <Bar value={r.emitidos} max={maxFila} />
+                        </div>
+                      </td>
+                      <td>{r.atendidos}</td>
+                      <td>{r.ausentes}</td>
+                      <td>{r.esperandoAhora}</td>
+                      <td>{r.esperaPromedioMin} min</td>
+                      <td>{r.atencionPromedioMin} min</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </section>
       ) : null}
 
-      {stats ? (
+      {stats && !vacioRango ? (
         <section className="ad-card">
           <h2>Por box</h2>
-          <div className="ad-table-wrap">
-            <table className="ad-table">
-              <thead>
-                <tr>
-                  <th>Box</th>
-                  <th>Tipo</th>
-                  <th>Llamados</th>
-                  <th>Atendidos</th>
-                  <th>Ausentes</th>
-                  <th>Espera prom.</th>
-                  <th>Atención prom.</th>
-                </tr>
-              </thead>
-              <tbody>
-                {stats.porBox.map((b) => (
-                  <tr key={b.id}>
-                    <td>{b.nombre}</td>
-                    <td>{b.tipo === "extraccion" ? "Extracción" : "Secretaría"}</td>
-                    <td>{b.llamados}</td>
-                    <td>{b.atendidos}</td>
-                    <td>{b.ausentes}</td>
-                    <td>{b.esperaPromedioMin} min</td>
-                    <td>{b.atencionPromedioMin} min</td>
+          {stats.porBox.length === 0 ? (
+            <p className="ad-muted">No hay boxes activos.</p>
+          ) : (
+            <div className="ad-table-wrap">
+              <table className="ad-table">
+                <thead>
+                  <tr>
+                    <th>Box</th>
+                    <th>Tipo</th>
+                    <th>Llamados</th>
+                    <th>Atendidos</th>
+                    <th>Ausentes</th>
+                    <th>Espera prom.</th>
+                    <th>Atención prom.</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {stats.porBox.map((b) => (
+                    <tr key={b.id}>
+                      <td>{b.nombre}</td>
+                      <td>{b.tipo === "extraccion" ? "Extracción" : "Secretaría"}</td>
+                      <td>{b.llamados}</td>
+                      <td>{b.atendidos}</td>
+                      <td>{b.ausentes}</td>
+                      <td>{b.esperaPromedioMin} min</td>
+                      <td>{b.atencionPromedioMin} min</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </section>
       ) : null}
 
-      {stats ? (
+      {stats && !vacioRango ? (
         <section className="ad-card">
           <h2>Picos por hora</h2>
           <div className="ad-legend">
-            <span><i className="ad-dot brand" /> Emitidos</span>
-            <span><i className="ad-dot grey" /> Llamados</span>
-            <span><i className="ad-dot ok" /> Atendidos</span>
+            <span>
+              <i className="ad-dot brand" /> Emitidos
+            </span>
+            <span>
+              <i className="ad-dot grey" /> Llamados
+            </span>
+            <span>
+              <i className="ad-dot ok" /> Atendidos
+            </span>
           </div>
           {stats.picosPorHora.length === 0 ? (
-            <p className="ad-muted">Sin turnos en la fecha.</p>
+            <p className="ad-muted">Sin turnos emitidos en este rango.</p>
           ) : (
             <div className="ad-bars">
               {stats.picosPorHora.map((p) => (
                 <div className="ad-bars-row" key={p.hora}>
-                  <span className="ad-bars-label">{p.hora}:00</span>
+                  <span className="ad-bars-label">
+                    {horaRangoLabel(p.hora)}
+                  </span>
                   <div className="ad-stack" aria-hidden="true">
                     <span
                       className="ad-stack-seg brand"
@@ -523,57 +583,75 @@ export function Dashboard({
         <h2>Histórico · últimos {rangoDias} días</h2>
         {rango.length === 0 ? (
           <p className="ad-muted">Cargando…</p>
-        ) : (
-          <div className="ad-table-wrap">
-            <table className="ad-table">
-              <thead>
-                <tr>
-                  <th>Fecha</th>
-                  <th>Emitidos</th>
-                  <th>Atendidos</th>
-                  <th>Ausentes</th>
-                  <th>Espera prom.</th>
-                  <th>Atención prom.</th>
-                  <th>Pico</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rango.map((d) => (
-                  <tr key={d.fecha}>
-                    <td>
-                      <button
-                        type="button"
-                        className="ad-link"
-                        onClick={() => {
-                          setDesde(d.fecha);
-                          setHasta(d.fecha);
-                        }}
-                        title="Ver ese día"
-                      >
-                        {d.fecha}
-                      </button>
-                    </td>
-                    <td>
-                      <div className="ad-cell-bar">
-                        <span>{d.emitidos}</span>
-                        <Bar value={d.emitidos} max={maxRango} />
-                      </div>
-                    </td>
-                    <td>{d.atendidos}</td>
-                    <td>{d.ausentes}</td>
-                    <td>{d.esperaPromedioMin} min</td>
-                    <td>{d.atencionPromedioMin} min</td>
-                    <td>
-                      {d.picoHora ? `${d.picoHora}:00 (${d.picoCantidad})` : "—"}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        ) : vacioHistorico ? (
+          <div className="ad-empty" role="status">
+            <h3>Aún no hay turnos en este histórico</h3>
+            <p>
+              Cuando se emitan turnos en los últimos {rangoDias} días vas a ver
+              acá la tendencia y el detalle por día.
+            </p>
           </div>
+        ) : (
+          <>
+            <TrendChart
+              dias={rango.map((d) => ({
+                fecha: d.fecha,
+                emitidos: d.emitidos,
+                atendidos: d.atendidos,
+              }))}
+            />
+            <div className="ad-table-wrap">
+              <table className="ad-table">
+                <thead>
+                  <tr>
+                    <th>Fecha</th>
+                    <th>Emitidos</th>
+                    <th>Atendidos</th>
+                    <th>Ausentes</th>
+                    <th>Espera prom.</th>
+                    <th>Atención prom.</th>
+                    <th>Pico</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rango.map((d) => (
+                    <tr key={d.fecha}>
+                      <td>
+                        <button
+                          type="button"
+                          className="ad-link"
+                          onClick={() => {
+                            setDesde(d.fecha);
+                            setHasta(d.fecha);
+                          }}
+                          title="Ver ese día"
+                        >
+                          {d.fecha}
+                        </button>
+                      </td>
+                      <td>
+                        <div className="ad-cell-bar">
+                          <span>{d.emitidos}</span>
+                          <Bar value={d.emitidos} max={maxRango} />
+                        </div>
+                      </td>
+                      <td>{d.atendidos}</td>
+                      <td>{d.ausentes}</td>
+                      <td>{d.esperaPromedioMin} min</td>
+                      <td>{d.atencionPromedioMin} min</td>
+                      <td>
+                        {d.picoHora
+                          ? `${horaRangoLabel(d.picoHora)} (${d.picoCantidad})`
+                          : "—"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </section>
-
     </>
   );
 }

@@ -265,7 +265,7 @@ textarea {
 }
 .ad-bars-row {
   display: grid;
-  grid-template-columns: 3rem 1fr 5.5rem;
+  grid-template-columns: 4.4rem 1fr 5.5rem;
   align-items: center;
   gap: 0.5rem;
   font-size: 0.8rem;
@@ -474,4 +474,156 @@ textarea {
 }
 .ad-stack-seg.warn {
   background: #0b6b32;
+}
+
+/* KPIs agrupados (2 filas) */
+.ad-kpis-main {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+.ad-kpis-secondary {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+.ad-kpis-main .ad-stat .n {
+  font-size: 1.7rem;
+  line-height: 1.05;
+}
+.ad-kpis-secondary .ad-stat {
+  padding: 0.55rem 0.65rem;
+}
+.ad-kpis-secondary .ad-stat .n {
+  font-size: 1.25rem;
+}
+.ad-stat-hero {
+  border-color: var(--brand);
+  border-width: 2px;
+  box-shadow: inset 4px 0 0 var(--brand);
+}
+.ad-stat-hero .n {
+  font-size: 2.15rem !important;
+  line-height: 1.05;
+  color: var(--brand);
+}
+@media (max-width: 760px) {
+  .ad-kpis-main {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ad-kpis-secondary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Estado vacío */
+.ad-empty {
+  text-align: center;
+  padding: 1.7rem 1rem;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  background: #fff;
+}
+.ad-empty h3 {
+  margin: 0 0 0.35rem;
+  font-size: 1.05rem;
+  color: var(--ink);
+}
+.ad-empty p {
+  margin: 0;
+  color: var(--grey);
+  font-size: 0.9rem;
+}
+
+/* Comparativa + donut */
+.ad-compare-layout {
+  display: grid;
+  grid-template-columns: 14rem 1fr;
+  gap: 0.9rem;
+  align-items: center;
+}
+.ad-donut-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+}
+.ad-donut {
+  width: 8.5rem;
+  height: 8.5rem;
+}
+.ad-donut-track {
+  stroke: #eef1ee;
+}
+.ad-donut-seg.brand {
+  stroke: var(--brand);
+}
+.ad-donut-seg.grey {
+  stroke: var(--grey);
+}
+.ad-donut-num {
+  font-size: 1.35rem;
+  font-weight: 800;
+  fill: var(--ink);
+}
+.ad-donut-lbl {
+  font-size: 0.55rem;
+  fill: var(--grey);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.ad-donut-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  font-size: 0.8rem;
+}
+@media (max-width: 760px) {
+  .ad-compare-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Gráfico de tendencia SVG */
+.ad-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.ad-chart-svg {
+  width: 100%;
+  height: auto;
+  max-height: 16rem;
+  display: block;
+}
+.ad-chart-grid {
+  stroke: var(--border);
+  stroke-width: 1;
+  stroke-dasharray: 3 4;
+}
+.ad-chart-axis {
+  stroke: var(--border);
+  stroke-width: 1.2;
+}
+.ad-chart-tick {
+  fill: var(--grey);
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+}
+.ad-chart-line {
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.ad-chart-line.brand {
+  stroke: var(--brand);
+}
+.ad-chart-line.grey {
+  stroke: var(--grey);
+}
+.ad-chart-dot.brand {
+  fill: var(--brand);
+}
+.ad-chart-dot.grey {
+  fill: var(--grey);
 }

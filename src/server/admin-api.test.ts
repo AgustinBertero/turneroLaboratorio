@@ -628,15 +628,42 @@ describe("API admin", () => {
       url: "/api/admin/stats?desde=2020-01-01&hasta=2020-01-02",
       headers: { "x-admin-pin": "123456" },
     });
-    expect((fuera.json() as { totales: { emitidos: number } }).totales.emitidos).toBe(
-      0,
-    );
+    const fueraBody = fuera.json() as {
+      totales: { emitidos: number; enEsperaAhora: number };
+      porFila: Array<{
+        letra: string;
+        emitidos: number;
+        esperandoAhora: number;
+      }>;
+    };
+    expect(fueraBody.totales.emitidos).toBe(0);
+    expect(fueraBody.totales.enEsperaAhora).toBe(1);
+    // “Esperando” por fila también es “ahora” (no del rango histórico)
+    const filaFuera = fueraBody.porFila.find((f) => f.letra === "A")!;
+    expect(filaFuera.emitidos).toBe(0);
+    expect(filaFuera.esperandoAhora).toBe(1);
 
     const invalido = await app.inject({
       method: "GET",
-      url: "/api/admin/stats?desde=2026-12-10&hasta=2026-12-01",
+      url: `/api/admin/stats?desde=${hoy.fecha}&hasta=2020-01-01`,
       headers: { "x-admin-pin": "123456" },
     });
     expect(invalido.statusCode).toBe(400);
+  });
+
+  it("stats porFila indica visibleTurnero (X interna oculta)", async () => {
+    const res = await app.inject({
+      method: "GET",
+      url: "/api/admin/stats",
+      headers: { "x-admin-pin": "123456" },
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as {
+      porFila: Array<{ letra: string; visibleTurnero: boolean }>;
+    };
+    const x = body.porFila.find((f) => f.letra === "X");
+    expect(x?.visibleTurnero).toBe(false);
+    const a = body.porFila.find((f) => f.letra === "A");
+    expect(a?.visibleTurnero).toBe(true);
   });
 });

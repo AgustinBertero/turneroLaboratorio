@@ -28,7 +28,7 @@ type Estado = {
   filas: Fila[];
 };
 
-type Resumen = { atendidos: number; ausentes: number; derivados: number };
+type Resumen = { atendidos: number; ausentes: number; derivados: number; enviadosExtraccion?: number };
 
 type AreaBox = { id: string; nombre: string; tipo: string };
 
@@ -444,6 +444,10 @@ export function App() {
           <div>
             <div className="n">{resumen.derivados}</div>
             <div className="l">Derivados</div>
+          </div>
+          <div>
+            <div className="n">{resumen.enviadosExtraccion ?? 0}</div>
+            <div className="l">A extracción</div>
           </div>
         </section>
       ) : null}

@@ -1,6 +1,12 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import type Database from "better-sqlite3";
 import { APP_DEFAULTS } from "../../shared/defaults.js";
+import {
+  listBoxesAdminDb,
+  listFilasAdminDb,
+  rotateBoxTokenDb,
+  updateBoxDb,
+} from "./filas-boxes.js";
 
 export type Clock = { now(): Date };
 
@@ -160,36 +166,7 @@ export class TurnosService {
     orden: number;
     esperando: number;
   }> {
-    const fecha = fechaDiaEn(this.clock.now());
-    const rows = this.db
-      .prepare(
-        `SELECT f.id, f.letra, f.nombre, f.preferencial, f.activa,
-                f.visible_turnero, f.orden,
-           (SELECT COUNT(*) FROM turnos t
-            WHERE t.fila_id = f.id AND t.estado = 'esperando' AND t.fecha_dia = ?) AS esperando
-         FROM filas f
-         ORDER BY f.orden ASC, f.letra ASC, f.nombre ASC`,
-      )
-      .all(fecha) as Array<{
-      id: string;
-      letra: string;
-      nombre: string;
-      preferencial: number;
-      activa: number;
-      visible_turnero: number;
-      orden: number;
-      esperando: number;
-    }>;
-    return rows.map((r) => ({
-      id: r.id,
-      letra: r.letra,
-      nombre: r.nombre,
-      preferencial: Boolean(r.preferencial),
-      activa: Boolean(r.activa),
-      visibleTurnero: Boolean(r.visible_turnero),
-      orden: r.orden,
-      esperando: r.esperando,
-    }));
+    return listFilasAdminDb(this.db, this.clock);
   }
 
   countEsperando(filaId: string): number {
@@ -640,39 +617,8 @@ export class TurnosService {
     }));
   }
 
-  listBoxesAdmin(): Array<{
-    id: string;
-    nombre: string;
-    token: string;
-    tipo: BoxTipo;
-    activo: boolean;
-    filaIds: string[];
-  }> {
-    const boxes = this.db
-      .prepare(
-        `SELECT id, nombre, token, tipo, activo FROM boxes
-         ORDER BY tipo ASC, activo DESC, nombre ASC`,
-      )
-      .all() as Array<{
-      id: string;
-      nombre: string;
-      token: string;
-      tipo: BoxTipo;
-      activo: number;
-    }>;
-    const link = this.db.prepare(
-      `SELECT fila_id FROM box_filas WHERE box_id = ?`,
-    );
-    return boxes.map((b) => ({
-      id: b.id,
-      nombre: b.nombre,
-      token: b.token,
-      tipo: b.tipo,
-      activo: Boolean(b.activo),
-      filaIds: (link.all(b.id) as Array<{ fila_id: string }>).map(
-        (r) => r.fila_id,
-      ),
-    }));
+  listBoxesAdmin() {
+    return listBoxesAdminDb(this.db);
   }
 
   updateBox(
@@ -684,35 +630,11 @@ export class TurnosService {
       filaIds?: string[];
     },
   ): void {
-    const row = this.db
-      .prepare(`SELECT id FROM boxes WHERE id = ?`)
-      .get(boxId) as { id: string } | undefined;
-    if (!row) throw new Error(`box_inexistente:${boxId}`);
-    const tx = this.db.transaction(() => {
-      if (input.nombre !== undefined) {
-        this.db
-          .prepare(`UPDATE boxes SET nombre = ? WHERE id = ?`)
-          .run(input.nombre, boxId);
-      }
-      if (input.tipo !== undefined) {
-        this.db
-          .prepare(`UPDATE boxes SET tipo = ? WHERE id = ?`)
-          .run(input.tipo, boxId);
-      }
-      if (input.activo !== undefined) {
-        this.db
-          .prepare(`UPDATE boxes SET activo = ? WHERE id = ?`)
-          .run(input.activo ? 1 : 0, boxId);
-      }
-      if (input.filaIds !== undefined) {
-        this.db.prepare(`DELETE FROM box_filas WHERE box_id = ?`).run(boxId);
-        const link = this.db.prepare(
-          `INSERT INTO box_filas (box_id, fila_id) VALUES (?, ?)`,
-        );
-        for (const filaId of input.filaIds) link.run(boxId, filaId);
-      }
-    });
-    tx();
+    updateBoxDb(this.db, boxId, input);
+  }
+
+  rotateBoxToken(boxId: string): string {
+    return rotateBoxTokenDb(this.db, boxId);
   }
 
   updateFila(
@@ -906,6 +828,7 @@ export class TurnosService {
     atendidos: number;
     ausentes: number;
     derivados: number;
+    enviadosExtraccion: number;
   } {
     const fecha = fechaDiaEn(this.clock.now());
     const atendidos = (
@@ -929,15 +852,22 @@ export class TurnosService {
         .prepare(
           `SELECT COUNT(*) AS n FROM turnos
            WHERE derivado_desde_turno_id IS NOT NULL
+             AND derivacion_tipo = 'fila'
              AND fecha_dia = ?
-             AND EXISTS (
-               SELECT 1 FROM turnos t2
-               WHERE t2.id = turnos.derivado_desde_turno_id AND t2.box_id = ?
-             )`,
+             AND derivado_desde_box_id = ?`,
         )
         .get(fecha, boxId) as { n: number }
     ).n;
-    return { atendidos, ausentes, derivados };
+    const enviadosExtraccion = (
+      this.db
+        .prepare(
+          `SELECT COUNT(*) AS n FROM turnos
+           WHERE envio_extraccion_box_id = ?
+             AND fecha_dia = ?`,
+        )
+        .get(boxId, fecha) as { n: number }
+    ).n;
+    return { atendidos, ausentes, derivados, enviadosExtraccion };
   }
 
   derivar(turnoId: string, filaDestinoId: string): Turno {
@@ -953,6 +883,8 @@ export class TurnosService {
 
       if (!actual) throw new Error(`turno_inexistente:${turnoId}`);
 
+      const tipo =
+        filaDestinoId === this.getFilaExtraccionId() ? "extraccion" : "fila";
       this.db
         .prepare(
           `UPDATE turnos
@@ -960,10 +892,15 @@ export class TurnosService {
                fila_id = ?,
                box_id = NULL,
                llamado_en = NULL,
-               derivado_desde_turno_id = COALESCE(derivado_desde_turno_id, id)
+               derivado_desde_turno_id = COALESCE(derivado_desde_turno_id, id),
+               derivacion_tipo = ?,
+               derivado_desde_box_id = ?,
+               envio_extraccion_box_id = CASE
+                 WHEN ? = 'extraccion' THEN ?
+                 ELSE envio_extraccion_box_id END
            WHERE id = ?`,
         )
-        .run(filaDestinoId, turnoId);
+        .run(filaDestinoId, tipo, actual.box_id, tipo, actual.box_id, turnoId);
 
       return mapTurno({
         ...actual,

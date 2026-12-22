@@ -31,5 +31,6 @@ test-results/
 *.swp
 
 # gates / local tooling
+.agent-gate.json
 .gate/
 .impeccable/

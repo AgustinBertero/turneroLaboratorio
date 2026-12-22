@@ -191,7 +191,8 @@ export function getAdminStats(
          SUM(CASE WHEN estado = 'atendido' THEN 1 ELSE 0 END) AS atendidos,
          SUM(CASE WHEN estado = 'ausente' THEN 1 ELSE 0 END) AS ausentes,
          SUM(CASE WHEN estado = 'llamado' THEN 1 ELSE 0 END) AS llamadosAhora,
-         SUM(CASE WHEN derivado_desde_turno_id IS NOT NULL THEN 1 ELSE 0 END) AS derivados,
+         SUM(CASE WHEN derivado_desde_turno_id IS NOT NULL AND derivacion_tipo = 'fila' THEN 1 ELSE 0 END) AS derivados,
+         SUM(CASE WHEN envio_extraccion_box_id IS NOT NULL THEN 1 ELSE 0 END) AS enviadosExtraccion,
          SUM(CASE WHEN impreso = 0 THEN 1 ELSE 0 END) AS impresionFallida
        FROM turnos WHERE fecha_dia BETWEEN ? AND ?`,
     )
@@ -202,6 +203,7 @@ export function getAdminStats(
     enEsperaAhora: number | null;
     llamadosAhora: number | null;
     derivados: number | null;
+    enviadosExtraccion: number | null;
     impresionFallida: number | null;
   };
 
@@ -218,6 +220,7 @@ export function getAdminStats(
         .get(hoy) as { n: number }
     ).n,
     derivados: Number(counts.derivados) || 0,
+    enviadosExtraccion: Number(counts.enviadosExtraccion) || 0,
     impresionFallida: Number(counts.impresionFallida) || 0,
     tasaAusenciaPct: 0,
   };
@@ -249,11 +252,26 @@ export function getAdminStats(
     filaNombre: string;
   }>;
 
+  const cfgRows = db
+    .prepare(
+      `SELECT key, value FROM config
+       WHERE key IN ('last_print_ok', 'last_print_error', 'last_print_at')`,
+    )
+    .all() as Array<{ key: string; value: string }>;
+  const cfgMap = new Map(cfgRows.map((r) => [r.key, r.value]));
+  const lastPrintOk = cfgMap.get("last_print_ok");
+
   return {
     fecha,
     desde,
     hasta,
     totales,
+    lastPrint: {
+      ok:
+        lastPrintOk === undefined ? null : lastPrintOk === "1",
+      error: cfgMap.get("last_print_error") || null,
+      at: cfgMap.get("last_print_at") || null,
+    },
     porFila,
     porBox,
     tiempoEsperaPromedioMin: round2(avg(waitRows)),

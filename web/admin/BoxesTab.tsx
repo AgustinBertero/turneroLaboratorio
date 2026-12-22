@@ -135,6 +135,28 @@ export function BoxesTab({
     await load();
   }
 
+  async function rotarToken(box: AdminBox) {
+    if (
+      !window.confirm(
+        `¿Regenerar el token de «${box.nombre}»?\n\nLa URL actual dejará de funcionar. Vas a tener que cargar la nueva en ese dispositivo.`,
+      )
+    ) {
+      return;
+    }
+    setError(null);
+    setOk(null);
+    const res = await fetch(`/api/admin/boxes/${box.id}/rotar-token`, {
+      method: "POST",
+      headers: headers(),
+    });
+    if (!res.ok) {
+      setError("No se pudo regenerar el token");
+      return;
+    }
+    setOk(`Token de «${box.nombre}» regenerado`);
+    await load();
+  }
+
   async function toggleActivo(box: AdminBox) {
     setError(null);
     setOk(null);
@@ -239,6 +261,14 @@ export function BoxesTab({
                           onClick={() => void toggleActivo(box)}
                         >
                           {box.activo ? "Desactivar" : "Reactivar"}
+                        </button>
+                        <button
+                          type="button"
+                          className="ad-btn secondary"
+                          onClick={() => void rotarToken(box)}
+                          title="Invalida la URL actual y genera una nueva"
+                        >
+                          Regenerar token
                         </button>
                       </div>
                     </div>

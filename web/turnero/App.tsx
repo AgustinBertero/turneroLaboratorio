@@ -16,6 +16,16 @@ type EmitResponse = {
 };
 
 export function App() {
+  // Heartbeat para el watchdog del kiosco (detecta Chromium colgado).
+  useEffect(() => {
+    const ping = () => {
+      void fetch("/api/turnero/heartbeat", { method: "POST" }).catch(() => {});
+    };
+    ping();
+    const id = window.setInterval(ping, 20000);
+    return () => window.clearInterval(id);
+  }, []);
+
   const [filas, setFilas] = useState<Fila[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);

@@ -1,0 +1,6 @@
+[Unit]
+Description=Turnos kiosk watchdog (una pasada)
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash __APP_DIR__/deploy/turnos-kiosk-watchdog.sh

@@ -46,7 +46,7 @@ Puerto default `8787`. `PRINTER_MODE=mock|usb|network`. Tokens demo: `demo-sec-1
 
 ```bash
 npm test
-npm run test:e2e   # cuando exista Playwright
+npm run build && npm run test:e2e   # Playwright: 4 smokes (turnero/llamador/sala/admin), cada uno con su DB
 ```
 
 TDD obligatorio. Sin salida de tests, no afirmar que pasa.

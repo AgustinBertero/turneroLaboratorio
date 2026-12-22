@@ -47,6 +47,9 @@ const SCHEMA_V2 = `
       box_id TEXT REFERENCES boxes(id),
       impreso INTEGER NOT NULL DEFAULT 0,
       derivado_desde_turno_id TEXT REFERENCES turnos(id),
+      derivacion_tipo TEXT CHECK (derivacion_tipo IN ('fila', 'extraccion')),
+      derivado_desde_box_id TEXT REFERENCES boxes(id),
+      envio_extraccion_box_id TEXT REFERENCES boxes(id),
       fecha_dia TEXT NOT NULL,
       emitido_en TEXT NOT NULL,
       llamado_en TEXT,
@@ -60,6 +63,14 @@ const SCHEMA_V2 = `
     CREATE TABLE IF NOT EXISTS config (
       key TEXT PRIMARY KEY,
       value TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS audit_log (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      at TEXT NOT NULL,
+      actor TEXT NOT NULL,
+      action TEXT NOT NULL,
+      detail TEXT NOT NULL DEFAULT ''
     );
 `;
 
@@ -148,17 +159,55 @@ function upgradeToV2(db: Database.Database): void {
   }
 }
 
+function upgradeToV3(db: Database.Database): void {
+  if (tableExists(db, "turnos") && !columnExists(db, "turnos", "derivacion_tipo")) {
+    db.exec(`ALTER TABLE turnos ADD COLUMN derivacion_tipo TEXT`);
+  }
+  if (tableExists(db, "turnos") && !columnExists(db, "turnos", "derivado_desde_box_id")) {
+    db.exec(`ALTER TABLE turnos ADD COLUMN derivado_desde_box_id TEXT`);
+  }
+  if (tableExists(db, "turnos") && !columnExists(db, "turnos", "envio_extraccion_box_id")) {
+    db.exec(`ALTER TABLE turnos ADD COLUMN envio_extraccion_box_id TEXT`);
+  }
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS audit_log (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      at TEXT NOT NULL,
+      actor TEXT NOT NULL,
+      action TEXT NOT NULL,
+      detail TEXT NOT NULL DEFAULT ''
+    );
+  `);
+  // Backfill: derivados históricos según la fila actual (X = extracción).
+  db.exec(`
+    UPDATE turnos
+    SET derivacion_tipo = CASE
+      WHEN fila_id IN (SELECT id FROM filas WHERE letra = 'X' AND visible_turnero = 0)
+      THEN 'extraccion' ELSE 'fila' END
+    WHERE derivado_desde_turno_id IS NOT NULL AND derivacion_tipo IS NULL;
+  `);
+  db.exec(`
+    UPDATE turnos
+    SET envio_extraccion_box_id = derivado_desde_box_id
+    WHERE derivacion_tipo = 'extraccion' AND envio_extraccion_box_id IS NULL;
+  `);
+}
+
 export function migrate(db: Database.Database): void {
   const version = Number(db.pragma("user_version", { simple: true }) ?? 0);
 
   if (!tableExists(db, "filas")) {
     db.exec(SCHEMA_V2);
-    db.pragma("user_version = 2");
+    db.pragma("user_version = 3");
     return;
   }
 
   if (version < 2) {
     upgradeToV2(db);
     db.pragma("user_version = 2");
+  }
+  if (version < 3) {
+    upgradeToV3(db);
+    db.pragma("user_version = 3");
   }
 }

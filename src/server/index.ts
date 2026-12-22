@@ -35,6 +35,7 @@ const app = await buildApp({
   },
   seedDefaults: true,
   staticRoot,
+  logger: { level: process.env.LOG_LEVEL ?? "info" },
 });
 
 const backupScheduler = startLocalBackupScheduler({

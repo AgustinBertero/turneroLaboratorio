@@ -44,9 +44,33 @@ systemctl enable turnos.service
 systemctl restart turnos.service
 systemctl enable --now turnos-healthcheck.timer
 
+# Kiosco Chromium (servicio de usuario) + watchdog por heartbeat
+BROWSER="$(command -v chromium-browser || command -v chromium || true)"
+if [[ -n "$BROWSER" ]]; then
+  USER_UNITS="/home/${APP_USER}/.config/systemd/user"
+  install -d -o "$APP_USER" -g "$APP_USER" "$USER_UNITS"
+  sed "s|__BROWSER__|${BROWSER}|g" \
+    "$REPO_ROOT/deploy/turnos-kiosk.service" >"$USER_UNITS/turnos-kiosk.service"
+  sed "s|__APP_DIR__|${APP_DIR}|g" \
+    "$REPO_ROOT/deploy/turnos-kiosk-watchdog.service" >"$USER_UNITS/turnos-kiosk-watchdog.service"
+  install -o "$APP_USER" -g "$APP_USER" -m 0644 \
+    "$REPO_ROOT/deploy/turnos-kiosk-watchdog.timer" "$USER_UNITS/turnos-kiosk-watchdog.timer"
+  chown -R "$APP_USER":"$APP_USER" "/home/${APP_USER}/.config/systemd"
+  # El autostart viejo duplicaría Chromium: manda el servicio de usuario
+  rm -f "/home/${APP_USER}/.config/autostart/turnero-kiosk.desktop"
+  loginctl enable-linger "$APP_USER" || true
+  runuser -u "$APP_USER" -- env XDG_RUNTIME_DIR="/run/user/$(id -u "$APP_USER")" \
+    systemctl --user daemon-reload || true
+  runuser -u "$APP_USER" -- env XDG_RUNTIME_DIR="/run/user/$(id -u "$APP_USER")" \
+    systemctl --user enable --now turnos-kiosk.service turnos-kiosk-watchdog.timer || true
+else
+  echo "AVISO: no se encontro Chromium; kiosco no instalado (instalar chromium-browser)" >&2
+fi
+
 systemctl --no-pager --full status turnos.service || true
 systemctl --no-pager list-timers turnos-healthcheck.timer || true
 
 echo
 echo "OK. Log: journalctl -u turnos -f"
 echo "Healthcheck: systemctl status turnos-healthcheck.timer"
+echo "Kiosco:      systemctl --user status turnos-kiosk.service (como usuario del lab)"

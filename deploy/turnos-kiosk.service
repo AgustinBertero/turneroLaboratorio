@@ -1,0 +1,12 @@
+[Unit]
+Description=Turnos kiosk (Chromium en pantalla turnero)
+After=network-online.target turnos.service
+
+[Service]
+Type=simple
+ExecStart=__BROWSER__ --kiosk --noerrdialogs --disable-infobars --disable-session-crashed-bubble --check-for-update-interval=31536000 --app=http://127.0.0.1:8787/turnero/
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

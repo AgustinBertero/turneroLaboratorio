@@ -49,17 +49,21 @@ systemctl list-timers turnos-healthcheck.timer
 - **Dashboard:** KPIs, por fila, por box, picos por hora (apilados), comparativa Secretaría/Extracción, histórico 7/30 días, rango Desde/Hasta, export CSV, auto-refresh 10 s.
 - **Turnos:** filtro por rango Desde/Hasta, estado, fila y búsqueda; **Reimprimir** ticket por turno; export CSV; despacho de cola de extracción.
 - **Filas:** CRUD completo (crear, renombrar, preferencial, orden, activar/desactivar). `X` (extracción) es interna y está protegida.
-- **Boxes:** separados Secretaría / Extracción; crear, editar nombre/filas, activar/desactivar, URL del llamador.
+- **Boxes:** separados Secretaría / Extracción; crear, editar nombre/filas, activar/desactivar, **regenerar token** (invalida la URL vieja), URL del llamador.
 - **Configuración:** leyenda, ancho 32/48, colores de marca, **mensaje/aviso para la pantalla de sala**, **config de impresora** (modo `mock`/`usb`/`network`, device o host/puerto), **Imprimir prueba** + estado de última impresión, **vista previa del ticket** y cambio de PIN.
+- **Auditoría:** eventos de PIN, config de impresora, reimpresiones, rotación de tokens y backups en `GET /api/admin/auditoria`. PIN con lockout (5 fallos → 60 s).
 - **Respaldos:** backup SQLite local (`data/backups`, retención 14) + botón crear ahora. Subida cifrada a nube: pendiente.
 
 `PRINTER_MODE/PRINTER_DEVICE/...` en systemd solo son **defaults para DB nueva**; la configuración activa vive en la tabla `config` y se maneja desde el admin.
 
 ## Kiosco del turnero (P156)
 
+El kiosco corre como **servicio de usuario** (`turnos-kiosk.service`, instalado por `install-pos.sh`): Chromium a `http://127.0.0.1:8787/turnero/` con `Restart=always`. El viejo autostart `~/.config/autostart/turnero-kiosk.desktop` se elimina al instalar para no duplicar Chromium.
+
+**Watchdog:** el turnero envía heartbeat cada 20 s (`POST /api/turnero/heartbeat`, visible como `turneroSeenAgoMs` en `/api/health`). `turnos-kiosk-watchdog.timer` (usuario, cada 60 s) reinicia el kiosco si el heartbeat está vencido (>120 s) con el servidor arriba.
+
 1. Autologin en GDM para el usuario del lab.
-2. Chromium autostart a `http://127.0.0.1:8787/turnero/` en modo kiosco (`~/.config/autostart/turnero-kiosk.desktop`).
-3. Sin suspensión ni apagado de pantalla:
+2. Sin suspensión ni apagado de pantalla:
    ```bash
    gsettings set org.gnome.settings-daemon.plugins.power sleep-inactive-ac-type 'nothing'
    gsettings set org.gnome.desktop.session idle-delay 0

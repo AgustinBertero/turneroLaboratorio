@@ -18,6 +18,7 @@ type Stats = {
     ausentes: number;
     enEsperaAhora: number;
     derivados: number;
+    enviadosExtraccion: number;
     impresionFallida: number;
     tasaAusenciaPct: number;
   };
@@ -51,6 +52,7 @@ type Stats = {
     llamados: number;
     atendidos: number;
   }>;
+  lastPrint: { ok: boolean | null; error: string | null; at: string | null };
   llamadosAhora: Array<{
     id: string;
     numeroPublico: string;
@@ -326,6 +328,15 @@ export function Dashboard({
 
         {error ? <div className="ad-error">{error}</div> : null}
 
+        {stats?.lastPrint.ok === false ? (
+          <div className="ad-print-alert" role="alert">
+            <strong>Impresora:</strong> la última impresión falló
+            {stats.lastPrint.error ? ` (${stats.lastPrint.error})` : ""} ·{" "}
+            {stats.lastPrint.at ?? "—"}. Revisá papel y conexión en
+            Configuración → Impresora.
+          </div>
+        ) : null}
+
         {!stats ? (
           <p className="ad-muted">Cargando…</p>
         ) : vacioRango ? (
@@ -359,7 +370,11 @@ export function Dashboard({
             <div className="ad-kpis-secondary">
               <div className="ad-stat">
                 <div className="n">{stats.totales.derivados}</div>
-                <div className="l">Derivados</div>
+                <div className="l">Derivados a otra fila</div>
+              </div>
+              <div className="ad-stat">
+                <div className="n">{stats.totales.enviadosExtraccion}</div>
+                <div className="l">Enviados a extracción</div>
               </div>
               <div className="ad-stat">
                 <div className="n">{stats.totales.impresionFallida}</div>
@@ -652,6 +667,107 @@ export function Dashboard({
           </>
         )}
       </section>
+
+      {stats ? (
+        <section className="ad-print-report" aria-hidden="true">
+          <h1>Informe de turnos — Laboratorio Bioquímico Central</h1>
+          <p>
+            Rango: {stats.desde} → {stats.hasta} · Generado:{" "}
+            {new Date().toLocaleString("es-AR", {
+              timeZone: "America/Argentina/Cordoba",
+            })}
+          </p>
+          <p>
+            Emitidos: {stats.totales.emitidos} · Atendidos:{" "}
+            {stats.totales.atendidos} · Ausentes: {stats.totales.ausentes} ·
+            En espera ahora: {stats.totales.enEsperaAhora} · Derivados:{" "}
+            {stats.totales.derivados} · A extracción:{" "}
+            {stats.totales.enviadosExtraccion} · Impresión fallida:{" "}
+            {stats.totales.impresionFallida} · Tasa de ausencia:{" "}
+            {stats.totales.tasaAusenciaPct}% · Espera prom.:{" "}
+            {stats.tiempoEsperaPromedioMin} min · Atención prom.:{" "}
+            {stats.tiempoAtencionPromedioMin} min
+          </p>
+          <h2>Por fila</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Fila</th><th>Emitidos</th><th>Atendidos</th>
+                <th>Ausentes</th><th>Esperando ahora</th>
+                <th>Espera prom.</th><th>Atención prom.</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filasVisibles.map((r) => (
+                <tr key={r.letra}>
+                  <td>{r.letra} · {r.nombre}</td>
+                  <td>{r.emitidos}</td><td>{r.atendidos}</td>
+                  <td>{r.ausentes}</td><td>{r.esperandoAhora}</td>
+                  <td>{r.esperaPromedioMin} min</td>
+                  <td>{r.atencionPromedioMin} min</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <h2>Por box</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Box</th><th>Tipo</th><th>Llamados</th>
+                <th>Atendidos</th><th>Ausentes</th>
+                <th>Espera prom.</th><th>Atención prom.</th>
+              </tr>
+            </thead>
+            <tbody>
+              {stats.porBox.map((b) => (
+                <tr key={b.id}>
+                  <td>{b.nombre}</td>
+                  <td>{b.tipo === "extraccion" ? "Extracción" : "Secretaría"}</td>
+                  <td>{b.llamados}</td><td>{b.atendidos}</td>
+                  <td>{b.ausentes}</td><td>{b.esperaPromedioMin} min</td>
+                  <td>{b.atencionPromedioMin} min</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <h2>Picos por hora</h2>
+          <table>
+            <thead>
+              <tr><th>Hora</th><th>Emitidos</th><th>Llamados</th><th>Atendidos</th></tr>
+            </thead>
+            <tbody>
+              {stats.picosPorHora.map((pk) => (
+                <tr key={pk.hora}>
+                  <td>{horaRangoLabel(pk.hora)}</td>
+                  <td>{pk.emitidos}</td><td>{pk.llamados}</td><td>{pk.atendidos}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <h2>Histórico (últimos {rangoDias} días)</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Fecha</th><th>Emitidos</th><th>Atendidos</th>
+                <th>Ausentes</th><th>Espera prom.</th>
+                <th>Atención prom.</th><th>Pico</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rango.map((d) => (
+                <tr key={d.fecha}>
+                  <td>{d.fecha}</td><td>{d.emitidos}</td>
+                  <td>{d.atendidos}</td><td>{d.ausentes}</td>
+                  <td>{d.esperaPromedioMin} min</td>
+                  <td>{d.atencionPromedioMin} min</td>
+                  <td>{d.picoHora ? `${horaRangoLabel(d.picoHora)} (${d.picoCantidad})` : "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p>Desarrollado por Bertium · bertium.net</p>
+        </section>
+      ) : null}
     </>
   );
 }

@@ -627,3 +627,62 @@ textarea {
 .ad-chart-dot.grey {
   fill: var(--grey);
 }
+
+/* Badge impresora + secundaria 6 KPIs */
+.ad-print-alert {
+  border: 2px solid var(--danger);
+  color: var(--danger);
+  background: #fff;
+  border-radius: 8px;
+  padding: 0.65rem 0.8rem;
+  font-size: 0.9rem;
+}
+.ad-kpis-secondary {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+@media (max-width: 900px) {
+  .ad-kpis-secondary {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px) {
+  .ad-kpis-secondary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Informe PDF (imprimir) */
+.ad-print-report {
+  display: none;
+}
+@media print {
+  .ad-shell > *:not(.ad-print-report) {
+    display: none !important;
+  }
+  .ad-print-report {
+    display: block !important;
+    color: #000;
+    font-size: 12px;
+  }
+  .ad-print-report h1 {
+    font-size: 18px;
+  }
+  .ad-print-report h2 {
+    font-size: 14px;
+    margin: 16px 0 6px;
+  }
+  .ad-print-report table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 10px;
+  }
+  .ad-print-report th,
+  .ad-print-report td {
+    border: 1px solid #999;
+    padding: 3px 6px;
+    text-align: left;
+  }
+  @page {
+    margin: 12mm;
+  }
+}

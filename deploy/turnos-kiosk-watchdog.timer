@@ -1,0 +1,12 @@
+[Unit]
+Description=Turnos kiosk watchdog cada minuto
+
+[Timer]
+OnBootSec=90
+OnUnitActiveSec=60
+AccuracySec=5s
+Persistent=true
+Unit=turnos-kiosk-watchdog.service
+
+[Install]
+WantedBy=timers.target

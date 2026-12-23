@@ -1,9 +1,14 @@
 [Unit]
 Description=Turnos kiosk (Chromium en pantalla turnero)
-After=network-online.target turnos.service
+After=network-online.target graphical-session.target
+Wants=graphical-session.target
 
 [Service]
 Type=simple
+# Sin sesion grafica heredada: apuntar a la pantalla del autologin
+Environment=DISPLAY=:0
+Environment=WAYLAND_DISPLAY=wayland-0
+Environment=XDG_RUNTIME_DIR=/run/user/%U
 ExecStart=__BROWSER__ --kiosk --noerrdialogs --disable-infobars --disable-session-crashed-bubble --check-for-update-interval=31536000 --app=http://127.0.0.1:8787/turnero/
 Restart=always
 RestartSec=5

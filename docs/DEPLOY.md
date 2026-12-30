@@ -80,6 +80,25 @@ El kiosco corre como **servicio de usuario** (`turnos-kiosk.service`, instalado 
 - Sala: chime (`/voz/chime.wav`, sin voz hablada) + reloj + aviso configurable desde admin. Requiere un toque en “Tocá para activar el sonido” tras reiniciar el navegador.
 - Stick Android: app kiosk (Fully Kiosk / similar) con la URL fija, autostart, keep screen on; fuente USB a pared.
 
+## Sticks Android de sala (Onn 4K + Fully Kiosk)
+
+Probado en banco con Onn 4K (Google TV, Android 14). El USB-C del Onn es **solo energía**: la configuración se hace por **ADB de red**.
+
+### Setup en el stick (una vez, con el control)
+1. **Depuración USB** y **Depuración de red**: Ajustes → Preferencias del dispositivo → Acerca de → tocar 7 veces *Compilación*; luego Opciones de desarrollador → ambas ON.
+2. Misma WiFi que el POS; anotar su IP.
+3. Instalar **Fully Kiosk Browser** desde Play Store (cuenta del lab; si pide re-verificar otra cuenta, quitarla y dejar solo la del lab).
+4. Configuración rápida de Fully: **Start URL** = `http://IP-POS:8787/sala/` (o `/sala/secretaria/` / `/sala/extraccion/` según la TV).
+5. Nombre del dispositivo (para identificarlo en la red): `settings put global device_name "Turnos Sala"` por ADB, o desde el menú del TV.
+6. Modo noche **desactivado** (si no, Fully/WebView oscurece la sala): `cmd uimode night no`.
+
+### Arranque automático real (watchdog desde el POS)
+El “Launch on Boot” de Fully **no dispara** en este Google TV, y el permiso *Display over other apps* se resetea al reiniciar. Por eso el arranque lo garantiza el watchdog del servidor:
+
+- `deploy/turnos-stick-watchdog.sh` + `turnos-sticks-watchdog.timer` (cada 60 s): si la TV no está mostrando Fully, otorga el permiso por ADB (`cmd appops set`), abre Fully y toca el botón de sonido.
+- Configurar en el POS: `/etc/turnos-sticks.conf` con `STICKS="IP:Puerto ..."` (ADB de red, puerto 5555 en el Onn) e IP **fija por reserva DHCP** de cada stick. Requiere `adb` en el POS (`sudo apt install android-tools`).
+- Verificado en banco: reinicio del Onn → watchdog → sala visible sin tocar el control.
+
 ## Respaldos y datos
 
 - SQLite en `data/turnos.sqlite` (WAL), backups locales en `data/backups/` cada 24 h + bajo demanda desde admin.

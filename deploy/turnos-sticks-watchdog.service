@@ -1,0 +1,8 @@
+[Unit]
+Description=Turnos sticks watchdog (una pasada)
+After=turnos.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/etc/turnos-sticks.conf
+ExecStart=/usr/local/bin/turnos-stick-watchdog.sh

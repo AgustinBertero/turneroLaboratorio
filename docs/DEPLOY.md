@@ -99,6 +99,8 @@ El “Launch on Boot” de Fully **no dispara** en este Google TV, y el permiso 
 - Configurar en el POS: `/etc/turnos-sticks.conf` con `STICKS="IP:Puerto ..."` (ADB de red, puerto 5555 en el Onn) e IP **fija por reserva DHCP** de cada stick. Requiere `adb` en el POS (`sudo apt install android-tools`).
 - Verificado en banco: reinicio del Onn → watchdog → sala visible sin tocar el control.
 
+Runbook completo de sticks: `docs/STICK-ONN.md` (setup, scripts `deploy/stick-sala-setup.sh` + `deploy/stick-verify.sh`, watchdog).
+
 ## Respaldos y datos
 
 - SQLite en `data/turnos.sqlite` (WAL), backups locales en `data/backups/` cada 24 h + bajo demanda desde admin.

@@ -39,10 +39,21 @@ install -m 0755 "$REPO_ROOT/deploy/turnos-healthcheck.sh" /usr/local/bin/turnos-
 install -m 0644 "$REPO_ROOT/deploy/turnos-healthcheck.service" /etc/systemd/system/turnos-healthcheck.service
 install -m 0644 "$REPO_ROOT/deploy/turnos-healthcheck.timer" /etc/systemd/system/turnos-healthcheck.timer
 
+# Watchdog de sticks (ADB): script + timer; config en /etc/turnos-sticks.conf
+install -m 0755 "$REPO_ROOT/deploy/turnos-stick-watchdog.sh" /usr/local/bin/turnos-stick-watchdog.sh
+install -m 0644 "$REPO_ROOT/deploy/turnos-sticks-watchdog.service" /etc/systemd/system/turnos-sticks-watchdog.service
+install -m 0644 "$REPO_ROOT/deploy/turnos-sticks-watchdog.timer" /etc/systemd/system/turnos-sticks-watchdog.timer
+if [[ ! -f /etc/turnos-sticks.conf ]]; then
+  install -m 0644 "$REPO_ROOT/deploy/turnos-sticks.conf.example" /etc/turnos-sticks.conf
+  echo "AVISO: editar /etc/turnos-sticks.conf con las IP:puerto de los sticks" >&2
+fi
+command -v adb >/dev/null || echo "AVISO: falta adb en el POS (sudo apt install android-tools)" >&2
+
 systemctl daemon-reload
 systemctl enable turnos.service
 systemctl restart turnos.service
 systemctl enable --now turnos-healthcheck.timer
+systemctl enable --now turnos-sticks-watchdog.timer
 
 # Kiosco Chromium (servicio de usuario) + watchdog por heartbeat
 BROWSER="$(command -v chromium-browser || command -v chromium || true)"
@@ -74,3 +85,4 @@ echo
 echo "OK. Log: journalctl -u turnos -f"
 echo "Healthcheck: systemctl status turnos-healthcheck.timer"
 echo "Kiosco:      systemctl --user status turnos-kiosk.service (como usuario del lab)"
+echo "Sticks sala: systemctl list-timers turnos-sticks-watchdog.timer"

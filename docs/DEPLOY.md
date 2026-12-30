@@ -101,6 +101,8 @@ El “Launch on Boot” de Fully **no dispara** en este Google TV, y el permiso 
 
 Runbook completo de sticks: `docs/STICK-ONN.md` (setup, scripts `deploy/stick-sala-setup.sh` + `deploy/stick-verify.sh`, watchdog).
 
+Checklist completo de instalación en el laboratorio (IPs, orden de pasos, verificación y operación diaria): `docs/LAB-INSTALL.md`.
+
 ## Respaldos y datos
 
 - SQLite en `data/turnos.sqlite` (WAL), backups locales en `data/backups/` cada 24 h + bajo demanda desde admin.

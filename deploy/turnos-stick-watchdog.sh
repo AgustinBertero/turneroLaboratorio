@@ -18,9 +18,11 @@ for target in $STICKS; do
     | grep -m1 topResumedActivity || true)"
   case "$top" in
     *de.ozerov.fully*)
-      # Ya esta en Fully: solo reasegurar permiso por si reinicio el stick
+      # Ya esta en Fully: reasegurar permiso y tocar el desbloqueo de
+      # sonido por si la pagina termino de cargar despues del arranque
       "$ADB_BIN" -s "$target" shell cmd appops set de.ozerov.fully \
         SYSTEM_ALERT_WINDOW allow >/dev/null 2>&1 || true
+      "$ADB_BIN" -s "$target" shell input tap 960 540 >/dev/null 2>&1 || true
       continue
       ;;
   esac
